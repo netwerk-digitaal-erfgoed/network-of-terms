@@ -1,6 +1,6 @@
 {
   "@context": "https://schema.org",
-  "@id": "https://thesaurus.korpora.info/data/rdf",
+  "@id": "https://www.korpora.info/data/rdf/8c175396-96e9-4e77-a6df-727e3bca95fb",
   "@type": "Dataset",
   "name": [
     {
@@ -9,7 +9,7 @@
     },
     {
       "@language": "nl",
-      "@value": "Brandweer Erfgoed"
+      "@value": "BrandweererfgoedThesaurus"
     }
   ],
   "alternateName": [
@@ -32,35 +32,41 @@
       "@id": "https://www.korpora.nl"
     }
   ],
-  "url": [{ "@id": "https://digitaalerfgoed.poolparty.biz/data/rdf/" }],
+  "url": [
+    {
+      "@id": "https://www.korpora.info/data/rdf/"
+    }
+  ],
   "mainEntityOfPage": [
-    { "@id": "https://digitaalerfgoed.poolparty.biz/data/rfd.html" }
+    {
+      "@id": "https://www.korpora.info/"
+    }
   ],
   "description": [
     {
       "@language": "en",
-      "@value": "Terms for describing fire brigade heritage. The Fire Brigade Thesaurus was developed for the unambiguous description and disclosure of fire brigade heritage. The thesaurus contains more than 500 carefully selected fire brigade terms, many of which are linked to specific periods or developments in fire brigade history. The thesaurus is intended for anyone who manages a fire brigade collection, such as museums, historical societies, corporate collections, fire stations and private collectors. By using the same terminology, collections become easier to find, comparable with one another, and easier to disclose jointly."
+      "@value": "Dutch-language thesaurus for describing, disclosing and connecting fire brigade heritage. The thesaurus contains concepts about fire brigade history, firefighting, fire brigade equipment, vehicles, gear, clothing, ranks and positions. The concepts are modelled in SKOS and, where possible, linked to external terminology sources, including Wikidata and the Getty AAT."
     },
     {
       "@language": "nl",
-      "@value": "Termen voor het beschrijven van Brandweer Erfgoed. De Brandweerthesaurus is ontwikkeld voor het eenduidig beschrijven en ontsluiten van brandweererfgoed. De thesaurus bevat meer dan 500 zorgvuldig geselecteerde brandweertermen, waarvan veel zijn gekoppeld aan specifieke perioden of ontwikkelingen uit de brandweergeschiedenis. De thesaurus is bedoeld voor iedereen die een brandweercollectie beheert, zoals musea, historische verenigingen, bedrijfscollecties, op brandweerkazernes en particuliere verzamelaars. Door gebruik te maken van dezelfde terminologie worden collecties beter vindbaar, onderling vergelijkbaar en eenvoudiger gezamenlijk toegankelijk te maken."
+      "@value": "Nederlandstalige thesaurus voor het beschrijven, ontsluiten en verbinden van brandweererfgoed. De thesaurus bevat begrippen over brandweerhistorie, brandbestrijding, brandweermaterieel, voertuigen, uitrusting, kleding, rangen en functies. De begrippen zijn gemodelleerd volgens SKOS en waar mogelijk verbonden met externe terminologiebronnen, waaronder Wikidata en Getty AAT."
     }
   ],
   "inLanguage": ["nl"],
   "distribution": [
     {
-      "@id": "https://digitaalerfgoed.poolparty.biz/PoolParty/sparql/data/rdf",
+      "@id": "https://korpora.info/sparql",
       "@type": "DataDownload",
-      "contentUrl": "https://digitaalerfgoed.poolparty.biz/PoolParty/sparql/data/rdf",
+      "contentUrl": "https://korpora.info/sparql",
       "encodingFormat": "application/sparql-query",
       "potentialAction": [
         {
           "@type": "SearchAction",
-          "query": "file://../queries/search/poolparty.rq"
+          "query": "file://../queries/search/korpora.rq"
         },
         {
           "@type": "FindAction",
-          "query": "file://../queries/lookup/poolparty.rq"
+          "query": "file://../queries/lookup/korpora.rq"
         },
         {
           "@type": "Action",
