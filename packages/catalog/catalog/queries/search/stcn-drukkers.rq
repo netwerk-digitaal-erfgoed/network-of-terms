@@ -3,18 +3,28 @@ PREFIX schema: <http://schema.org/>
 PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
 
 CONSTRUCT {
-    ?uri a skos:Concept ;
+    ?uri a skos:Concept, ?type ;
         skos:prefLabel ?rdfs_label ;
         skos:altLabel ?schema_name ;
         skos:altLabel ?schema_alternateName ;
         skos:scopeNote ?scopeNote ;
         skos:exactMatch ?exactMatch_uri .
+    ?uri schema:hasOccupation ?occupationRole ;
+        schema:description ?schema_description .
+    ?occupationRole a schema:Role ;
+        schema:roleName ?occupation_roleName ;
+        schema:startDate ?occupation_startDate ;
+        schema:endDate ?occupation_endDate .
+    ?uri ?relation ?relationRole .
+    ?relationRole a schema:Role ;
+        ?relation ?relative .
+    ?relative schema:name ?relative_name .
 }
 WHERE {
     {
         SELECT ?uri ?rdfs_label WHERE {
             ?uri schema:mainEntityOfPage/schema:isPartOf <http://data.bibliotheken.nl/id/dataset/stcn/printers> ;
-                schema:additionalType <http://www.productontology.org/id/Printer_%28publishing%29> ;   # Select printers.
+                schema:additionalType <http://www.productontology.org/id/Printer_(publishing)> ;   # Select printers.
                 rdfs:label ?rdfs_label .
 
             ?uri ?predicate ?label .
@@ -37,5 +47,33 @@ WHERE {
         UNION { ?uri schema:name ?schema_name }
         UNION { ?uri schema:alternateName ?schema_alternateName }
         UNION { ?uri schema:sameAs ?exactMatch_uri } # Has no labels.
+        # A printer is typed both a person and an organization.
+        UNION { ?uri a ?type . VALUES ?type { schema:Person schema:Organization } }
+        # A person’s description only, as the lookup query returns it.
+        UNION { ?uri a schema:Person ; schema:description ?schema_description }
+        # A printer’s occupations and family relations are schema:Role nodes, which are read as
+        # they are: the role’s period, and the relation repeated on the role to reach the relative.
+        # A period that is not a plain year, such as `Occupation Timespan`, is left out.
+        UNION {
+            ?uri schema:hasOccupation ?occupationRole .
+            ?occupationRole a schema:Role .
+            OPTIONAL { ?occupationRole schema:roleName ?occupation_roleName }
+            OPTIONAL {
+                ?occupationRole schema:startDate ?occupation_startDate .
+                FILTER(REGEX(STR(?occupation_startDate), "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
+            }
+            OPTIONAL {
+                ?occupationRole schema:endDate ?occupation_endDate .
+                FILTER(REGEX(STR(?occupation_endDate), "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
+            }
+        }
+        UNION {
+            ?uri ?relation ?relationRole .
+            VALUES ?relation { schema:parent schema:children schema:spouse schema:sibling }
+            ?relationRole a schema:Role ;
+                ?relation ?relative .
+            FILTER(isIRI(?relative))
+            OPTIONAL { ?relative schema:name ?relative_name }
+        }
     }
 }

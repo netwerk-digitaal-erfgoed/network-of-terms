@@ -1,3 +1,4 @@
+PREFIX muziekweb: <https://data.muziekweb.nl/vocab/>
 PREFIX owl: <http://www.w3.org/2002/07/owl#>
 PREFIX schema: <http://schema.org/>
 PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
@@ -9,6 +10,10 @@ CONSTRUCT {
         skos:hiddenLabel ?hiddenLabel ;
         skos:scopeNote ?schema_description ;
         skos:exactMatch ?exactMatch_uri .
+    ?uri a ?denotedType ;
+        schema:birthDate ?birthDate ;
+        schema:deathDate ?deathDate ;
+        schema:description ?schema_description .
 }
 WHERE {
     {
@@ -30,5 +35,19 @@ WHERE {
         UNION { ?uri skos:hiddenLabel ?hiddenLabel }
         UNION { ?uri schema:description ?schema_description }
         UNION { ?uri owl:sameAs ?exactMatch_uri } # Has no labels.
+        # Muziekweb types solo artists as music groups too, and some of them as schema:Person. Its
+        # begin and end years are, by its own definition, when an artist was born and died or when
+        # a group was formed and disbanded, so they are read as a person’s dates where it says the
+        # term is a person. A music group without that type may still be a person, so it is not
+        # read as an organization, and its years are left out.
+        UNION { ?uri a schema:Person . BIND(schema:Person AS ?denotedType) }
+        UNION {
+            ?uri a schema:Person ; muziekweb:beginYear ?birthDate .
+            FILTER(REGEX(STR(?birthDate), "^-?[0-9]{4}$"))
+        }
+        UNION {
+            ?uri a schema:Person ; muziekweb:endYear ?deathDate .
+            FILTER(REGEX(STR(?deathDate), "^-?[0-9]{4}$"))
+        }
     }
 }

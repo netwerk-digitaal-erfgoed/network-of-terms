@@ -11,7 +11,11 @@ CONSTRUCT {
         skos:exactMatch ?exactMatch_uri ;
         schema:givenName ?schema_givenName ;
         schema:familyName ?schema_familyName ;
-        schema:hasOccupation ?schema_hasOccupation .
+        schema:hasOccupation ?schema_hasOccupation ;
+        schema:birthDate ?birthDate ;
+        schema:deathDate ?deathDate ;
+        schema:deathPlace ?deathPlace ;
+        schema:nationality ?nationality .
 }
 # The properties below stay in OPTIONALs rather than becoming UNION branches, because the BIND
 # below combines ?schema_familyName and ?schema_givenName and a UNION would leave one side of that
@@ -50,5 +54,32 @@ WHERE {
     )
     BIND(CONCAT(?name, IF(?dates != "", CONCAT(" (", ?dates, ")"), "")) AS ?prefLabel)
     OPTIONAL { ?uri owl:sameAs ?exactMatch_uri } # Has no labels.
+
+    # The person’s dates, death place and nationality are each multi-valued on their own, so they
+    # go in a group of UNION branches rather than more OPTIONALs; the group is not an OPTIONAL, and
+    # its first branch repeats a pattern every term matches, as the catalog README explains.
+    {
+        { ?uri a schema:Person }
+        # Dates that are not plain ISO 8601 dates, such as `c.1804`, `19..` or `--115`, are left
+        # out rather than passed on as EDTF.
+        UNION {
+            ?uri schema:birthDate ?birthDate .
+            FILTER(REGEX(STR(?birthDate), "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
+        }
+        UNION {
+            ?uri schema:deathDate ?deathDate .
+            FILTER(REGEX(STR(?deathDate), "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
+        }
+        # The death place is a Wikidata URI, stated as a string. It becomes the IRI that the
+        # Network of Terms resolves Wikidata terms by; a string that names no entity, such as
+        # `https://www.wikidata.org/entity/Amsterdam`, is left out.
+        UNION {
+            ?uri schema:deathPlace ?deathPlace_string .
+            FILTER(REGEX(STR(?deathPlace_string), "^https?://www\\.wikidata\\.org/entity/Q[0-9]+$"))
+            BIND(IRI(CONCAT("http://www.wikidata.org/entity/", STRAFTER(STR(?deathPlace_string), "/entity/"))) AS ?deathPlace)
+        }
+        # A Library of Congress country, which the source does not name.
+        UNION { ?uri schema:nationality ?nationality . FILTER(isIRI(?nationality)) }
+    }
 }
 LIMIT 10000

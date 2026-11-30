@@ -1,0 +1,113 @@
+PREFIX schema: <http://schema.org/>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+PREFIX wo2: <https://data.niod.nl/organizationsWO2/>
+
+CONSTRUCT {
+    ?uri a skos:Concept, ?type ;
+        skos:prefLabel ?prefLabel ;
+        skos:altLabel ?altLabel ;
+        skos:hiddenLabel ?hiddenLabel ;
+        skos:scopeNote ?scopeNote ;
+        skos:broader ?broader_uri ;
+        skos:narrower ?narrower_uri ;
+        skos:related ?related_uri ;
+        skos:inScheme ?datasetUri ;
+        skos:exactMatch ?exactMatch_uri ;
+        schema:givenName ?givenName ;
+        schema:familyName ?familyName ;
+        schema:birthDate ?birthDate ;
+        schema:deathDate ?deathDate ;
+        schema:birthPlace ?birthPlace ;
+        schema:deathPlace ?deathPlace ;
+        schema:hasOccupation ?jobTitle ;
+        schema:gender ?gender .
+    ?broader_uri skos:prefLabel ?broader_prefLabel .
+    ?narrower_uri skos:prefLabel ?narrower_prefLabel .
+    ?related_uri skos:prefLabel ?related_prefLabel .
+    ?exactMatch_uri skos:prefLabel ?exactMatch_prefLabel .
+}
+WHERE {
+    # For example: <https://data.niod.nl/WO2_biografieen/Anne-Frank>
+    VALUES ?uri { ?uris }
+
+    ?uri a skos:Concept .
+
+    # Each property is independently multi-valued, so use UNION (one branch per
+    # property) instead of OPTIONAL to prevent a cross-product. Besides being
+    # far slower, the cross-product multiplies rows past the LIMIT below, which
+    # silently truncated related/narrower/broader labels of richly-linked
+    # concepts (e.g. ‘Transgender personen’, with 174 relations).
+    {
+        { ?uri skos:prefLabel ?prefLabel . }
+        UNION { ?uri skos:altLabel ?altLabel . }
+        UNION { ?uri skos:hiddenLabel ?hiddenLabel . }
+        UNION { ?uri skos:scopeNote ?scopeNote . }
+        UNION { ?uri skos:definition ?scopeNote . }
+        # Several datasets can share a terms URI prefix (e.g. the three PiCo-T
+        # sub-thesauri), in which case the Network of Terms uses the concept
+        # scheme to attribute the term to the dataset it really belongs to.
+        UNION { ?uri skos:inScheme ?datasetUri . }
+        UNION {
+            ?uri skos:broader ?broader_uri .
+            ?broader_uri skos:prefLabel ?broader_prefLabel .
+        }
+        UNION {
+            ?uri skos:narrower ?narrower_uri .
+            ?narrower_uri skos:prefLabel ?narrower_prefLabel .
+        }
+        UNION {
+            ?uri skos:related ?related_uri .
+            ?related_uri skos:prefLabel ?related_prefLabel .
+        }
+        UNION {
+            ?uri skos:exactMatch ?exactMatch_uri .
+            FILTER(!STRSTARTS(STR(?exactMatch_uri), "https://data.cultureelerfgoed.nl/term/id/rn"))
+            FILTER(!STRSTARTS(STR(?exactMatch_uri), "https://data.cultureelerfgoed.nl/semnet"))
+            OPTIONAL {
+                ?exactMatch_uri skos:prefLabel ?exactMatch_prefLabel .
+            }
+        }
+        # What the biographies state about the person, in Schema.org and NIOD’s own vocabulary.
+        # Values are trimmed of the whitespace the source leaves around them; REPLACE keeps their
+        # language tag. Dates that are not plain ISO 8601 dates are left out rather than passed on
+        # as EDTF.
+        UNION { ?uri a ?type . VALUES ?type { schema:Person } }
+        UNION { ?uri schema:givenName ?givenName_raw . BIND(REPLACE(?givenName_raw, "^\\s+|\\s+$", "") AS ?givenName) }
+        UNION { ?uri schema:familyName ?familyName_raw . BIND(REPLACE(?familyName_raw, "^\\s+|\\s+$", "") AS ?familyName) }
+        UNION {
+            ?uri schema:birthDate ?birthDate .
+            FILTER(REGEX(STR(?birthDate), "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
+        }
+        UNION {
+            ?uri schema:deathDate ?deathDate .
+            FILTER(REGEX(STR(?deathDate), "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
+        }
+        # The places are names only. ‘Onbekend’ is the source saying it does not know, not a place.
+        UNION {
+            ?uri wo2:birthPlace ?birthPlace_raw .
+            BIND(REPLACE(?birthPlace_raw, "^\\s+|\\s+$", "") AS ?birthPlace)
+            FILTER(LCASE(STR(?birthPlace)) != "onbekend")
+        }
+        UNION {
+            ?uri wo2:deathPlace ?deathPlace_raw .
+            BIND(REPLACE(?deathPlace_raw, "^\\s+|\\s+$", "") AS ?deathPlace)
+            FILTER(LCASE(STR(?deathPlace)) != "onbekend")
+        }
+        # A job title is a role the source only names. The person’s role in the war
+        # (wo2:oorlogslevensRol) is not an occupation, and mostly the editors’ marker ‘exclude’.
+        UNION { ?uri schema:jobTitle ?jobTitle_raw . BIND(REPLACE(?jobTitle_raw, "^\\s+|\\s+$", "") AS ?jobTitle) }
+        # Stated in Dutch and English, in varying case and with stray whitespace: ‘Man’, ‘male\n’,
+        # ‘Vrouw’, ‘Female’. Constructed as the Schema.org IRIs; any other gender stays as stated.
+        UNION {
+            ?uri schema:gender ?gender_raw .
+            BIND(LCASE(REPLACE(STR(?gender_raw), "^\\s+|\\s+$", "")) AS ?genderName)
+            BIND(
+                IF(?genderName IN ("man", "male"), schema:Male,
+                    IF(?genderName IN ("vrouw", "female"), schema:Female,
+                        REPLACE(?gender_raw, "^\\s+|\\s+$", "")))
+                AS ?gender
+            )
+        }
+    }
+}
+LIMIT 10000
