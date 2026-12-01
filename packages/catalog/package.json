@@ -46,7 +46,7 @@
   },
   "devDependencies": {
     "@comunica/types": "5.4.0",
-    "@types/n3": "1.26.1",
+    "@types/n3": "1.26.6",
     "@types/rdf-ext": "2.5.2",
     "@types/sparqljs": "^3.1.12",
     "jsonld-streaming-parser": "5.0.2",
