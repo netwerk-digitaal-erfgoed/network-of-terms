@@ -21,7 +21,7 @@
     "commands": "./build"
   },
   "dependencies": {
-    "@oclif/core": "4.11.0",
+    "@oclif/core": "5.1.12",
     "cli-ux": "6.0.9"
   },
   "nx": {
