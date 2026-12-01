@@ -17,69 +17,73 @@ CONSTRUCT {
         schema:deathPlace ?deathPlace ;
         schema:nationality ?nationality .
 }
-# The properties below stay in OPTIONALs rather than becoming UNION branches, because the BIND
-# below combines ?schema_familyName and ?schema_givenName and a UNION would leave one side of that
-# expression unbound. See “One UNION branch per multi-valued property” in the catalog README.
+# The label and its parts are one UNION branch and the person’s dates, death place and nationality
+# the other, so that their rows add up rather than multiply: some persons have 800 label rows, which
+# would otherwise repeat for every date and place, and a few such persons in one lookup would run
+# past the LIMIT. Each branch has its own VALUES, as Virtuoso does not apply an outer one to them.
 WHERE {
-    VALUES ?uri { ?uris }
-
-    ?uri a schema:Person .
-
-    OPTIONAL { ?uri schema:name ?schema_name }
-    OPTIONAL { ?uri schema:alternateName ?schema_alternateName }
-    OPTIONAL {
-        ?uri schema:hasOccupation ?hasOccupation .
-        BIND(REPLACE(?hasOccupation, ";;;;;;;;;;;;", "") AS ?schema_hasOccupation)
-    }
-
-    OPTIONAL { ?uri schema:familyName ?schema_familyName }
-    OPTIONAL { ?uri schema:givenName ?schema_givenName }
-    BIND(
-        COALESCE(
-            IF(STRLEN(?schema_familyName) > 0 && STRLEN(?schema_givenName) > 0, CONCAT(?schema_familyName, ", ", ?schema_givenName), ?noName),
-            ?schema_familyName,
-            ?schema_givenName,
-            ?schema_name # Fallback
-        ) AS ?name
-    )
-    OPTIONAL { ?uri som:GDAT ?som_birthYear }
-    OPTIONAL { ?uri som:SDAT ?som_deathYear }
-    BIND(
-        COALESCE(
-            IF(BOUND(?som_birthYear) && BOUND(?som_deathYear), CONCAT(?som_birthYear, "-", ?som_deathYear), ?noDate),
-            IF(BOUND(?som_birthYear), CONCAT(?som_birthYear, "-"), ?noDate),
-            IF(BOUND(?som_deathYear), CONCAT("-", ?som_deathYear), ?noDate),
-            ""
-        ) AS ?dates
-    )
-    BIND(CONCAT(?name, IF(?dates != "", CONCAT(" (", ?dates, ")"), "")) AS ?prefLabel)
-    OPTIONAL { ?uri owl:sameAs ?exactMatch_uri } # Has no labels.
-
-    # The person’s dates, death place and nationality are each multi-valued on their own, so they
-    # go in a group of UNION branches rather than more OPTIONALs; the group is not an OPTIONAL, and
-    # its first branch repeats a pattern every term matches, as the catalog README explains.
     {
-        { ?uri a schema:Person }
-        # Dates that are not plain ISO 8601 dates, such as `c.1804`, `19..` or `--115`, are left
-        # out rather than passed on as EDTF.
-        UNION {
-            ?uri schema:birthDate ?birthDate .
-            FILTER(REGEX(STR(?birthDate), "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
+        VALUES ?uri { ?uris }
+        ?uri a schema:Person .
+
+        # The label’s parts stay in OPTIONALs rather than becoming UNION branches, because the BIND
+        # below combines ?schema_familyName and ?schema_givenName and a UNION would leave one side
+        # of that expression unbound. See “One UNION branch per multi-valued property” in the
+        # catalog README.
+        OPTIONAL { ?uri schema:name ?schema_name }
+        OPTIONAL { ?uri schema:alternateName ?schema_alternateName }
+        OPTIONAL {
+            ?uri schema:hasOccupation ?hasOccupation .
+            BIND(REPLACE(?hasOccupation, ";;;;;;;;;;;;", "") AS ?schema_hasOccupation)
         }
-        UNION {
-            ?uri schema:deathDate ?deathDate .
-            FILTER(REGEX(STR(?deathDate), "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
+
+        OPTIONAL { ?uri schema:familyName ?schema_familyName }
+        OPTIONAL { ?uri schema:givenName ?schema_givenName }
+        BIND(
+            COALESCE(
+                IF(STRLEN(?schema_familyName) > 0 && STRLEN(?schema_givenName) > 0, CONCAT(?schema_familyName, ", ", ?schema_givenName), ?noName),
+                ?schema_familyName,
+                ?schema_givenName,
+                ?schema_name # Fallback
+            ) AS ?name
+        )
+        OPTIONAL { ?uri som:GDAT ?som_birthYear }
+        OPTIONAL { ?uri som:SDAT ?som_deathYear }
+        BIND(
+            COALESCE(
+                IF(BOUND(?som_birthYear) && BOUND(?som_deathYear), CONCAT(?som_birthYear, "-", ?som_deathYear), ?noDate),
+                IF(BOUND(?som_birthYear), CONCAT(?som_birthYear, "-"), ?noDate),
+                IF(BOUND(?som_deathYear), CONCAT("-", ?som_deathYear), ?noDate),
+                ""
+            ) AS ?dates
+        )
+        BIND(CONCAT(?name, IF(?dates != "", CONCAT(" (", ?dates, ")"), "")) AS ?prefLabel)
+        OPTIONAL { ?uri owl:sameAs ?exactMatch_uri } # Has no labels.
+    }
+    UNION {
+        VALUES ?uri { ?uris }
+        {
+            # Dates that are not plain ISO 8601 dates, such as `c.1804`, `19..` or `--115`, are left
+            # out rather than passed on as EDTF.
+            {
+                ?uri schema:birthDate ?birthDate .
+                FILTER(REGEX(STR(?birthDate), "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
+            }
+            UNION {
+                ?uri schema:deathDate ?deathDate .
+                FILTER(REGEX(STR(?deathDate), "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
+            }
+            # The death place is a Wikidata URI, stated as a string. It becomes the IRI that the
+            # Network of Terms resolves Wikidata terms by; a string that names no entity, such as
+            # `https://www.wikidata.org/entity/Amsterdam`, is left out.
+            UNION {
+                ?uri schema:deathPlace ?deathPlace_string .
+                FILTER(REGEX(STR(?deathPlace_string), "^https?://www\\.wikidata\\.org/entity/Q[0-9]+$"))
+                BIND(IRI(CONCAT("http://www.wikidata.org/entity/", STRAFTER(STR(?deathPlace_string), "/entity/"))) AS ?deathPlace)
+            }
+            # A Library of Congress country, which the source does not name.
+            UNION { ?uri schema:nationality ?nationality . FILTER(isIRI(?nationality)) }
         }
-        # The death place is a Wikidata URI, stated as a string. It becomes the IRI that the
-        # Network of Terms resolves Wikidata terms by; a string that names no entity, such as
-        # `https://www.wikidata.org/entity/Amsterdam`, is left out.
-        UNION {
-            ?uri schema:deathPlace ?deathPlace_string .
-            FILTER(REGEX(STR(?deathPlace_string), "^https?://www\\.wikidata\\.org/entity/Q[0-9]+$"))
-            BIND(IRI(CONCAT("http://www.wikidata.org/entity/", STRAFTER(STR(?deathPlace_string), "/entity/"))) AS ?deathPlace)
-        }
-        # A Library of Congress country, which the source does not name.
-        UNION { ?uri schema:nationality ?nationality . FILTER(isIRI(?nationality)) }
     }
 }
 LIMIT 10000

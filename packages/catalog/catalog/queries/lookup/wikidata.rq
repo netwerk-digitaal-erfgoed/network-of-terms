@@ -78,7 +78,7 @@ WHERE {
                 psv:P569 ?birthDate_value .
             ?birthDate_value wikibase:timeValue ?birthDate_time ;
                 wikibase:timePrecision ?birthDate_precision .
-            FILTER(?birthDate_precision >= 9 && !STRSTARTS(STR(?birthDate_time), "-"))
+            FILTER(?birthDate_precision >= 9 && !STRSTARTS(STR(?birthDate_time), "-") && !STRSTARTS(STR(?birthDate_time), "0000"))
             BIND(SUBSTR(STR(?birthDate_time), 1, IF(?birthDate_precision = 9, 4, IF(?birthDate_precision = 10, 7, 10))) AS ?birthDate)
         }
         UNION {
@@ -87,7 +87,7 @@ WHERE {
                 psv:P570 ?deathDate_value .
             ?deathDate_value wikibase:timeValue ?deathDate_time ;
                 wikibase:timePrecision ?deathDate_precision .
-            FILTER(?deathDate_precision >= 9 && !STRSTARTS(STR(?deathDate_time), "-"))
+            FILTER(?deathDate_precision >= 9 && !STRSTARTS(STR(?deathDate_time), "-") && !STRSTARTS(STR(?deathDate_time), "0000"))
             BIND(SUBSTR(STR(?deathDate_time), 1, IF(?deathDate_precision = 9, 4, IF(?deathDate_precision = 10, 7, 10))) AS ?deathDate)
         }
         # Given and family names are items; their labels are the names.
