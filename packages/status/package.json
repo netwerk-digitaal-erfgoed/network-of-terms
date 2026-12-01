@@ -18,7 +18,7 @@
   "dependencies": {
     "@fastify/cors": "11.4.3",
     "@lde/dataset": "0.10.1",
-    "@lde/distribution-monitor": "0.3.2",
+    "@lde/distribution-monitor": "0.8.1",
     "@netwerk-digitaal-erfgoed/network-of-terms-catalog": "*",
     "@netwerk-digitaal-erfgoed/network-of-terms-query": "*",
     "@rdfjs/types": "2.0.1",
