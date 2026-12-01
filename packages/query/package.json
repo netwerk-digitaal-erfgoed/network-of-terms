@@ -37,7 +37,7 @@
     "@opentelemetry/sdk-metrics": "3.1.1",
     "@opentelemetry/semantic-conventions": "1.45.0",
     "@rdfjs/types": "2.0.1",
-    "env-schema": "8.0.1",
+    "env-schema": "8.0.2",
     "fetch-sparql-endpoint": "7.3.0",
     "jest-dev-server": "11.0.0",
     "joi": "18.3.2",
