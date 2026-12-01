@@ -51,7 +51,7 @@
     "@types/sparqljs": "^3.1.12",
     "jsonld-streaming-parser": "5.0.2",
     "rdf-ext": "2.6.0",
-    "rdf-validate-shacl": "0.6.5",
+    "rdf-validate-shacl": "0.7.0",
     "sparqljs": "^3.7.4"
   },
   "nx": {
