@@ -31,14 +31,13 @@ describe.each(queryFiles)('%s', (file) => {
   });
 
   /**
-   * The query service fills in `?uris` by string replacement, so a lookup query needs exactly one:
-   * a second would be left as an unbound variable, and `VALUES ?uri { ?uris }` then joins against
-   * every term the source holds rather than failing.
+   * The query service fills in every `?uris` with the IRIs looked up. A lookup query without one
+   * would not be limited to them, and answer with every term the source holds rather than fail.
+   * A query can name it more than once, as the Muziekschatten lookup does for an endpoint that
+   * does not apply an outer `VALUES` to UNION branches.
    */
-  it.runIf(file.startsWith('lookup/'))('names ?uris exactly once', () => {
-    const occurrences = fs.readFileSync(path, 'utf8').match(/\?uris\b/g) ?? [];
-
-    expect(occurrences).toHaveLength(1);
+  it.runIf(file.startsWith('lookup/'))('names ?uris', () => {
+    expect(fs.readFileSync(path, 'utf8')).toMatch(/\?uris\b/);
   });
 
   /**
