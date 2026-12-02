@@ -1,5 +1,6 @@
 PREFIX hg: <http://rdf.histograph.io/>
 PREFIX owl: <http://www.w3.org/2002/07/owl#>
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
 
 CONSTRUCT {
@@ -12,11 +13,12 @@ CONSTRUCT {
 WHERE {
     GRAPH <https://lod.uba.uva.nl/ATM/Adamlink/graphs/streets> {
         {
-            SELECT ?uri WHERE {
+            SELECT DISTINCT ?uri WHERE {
                 ?uri a hg:Street ;
                     ?predicate ?label .
                 VALUES ?predicate { skos:prefLabel skos:altLabel }
-                ?label <bif:contains> ?virtuosoQuery .
+                # The endpoint’s free-text index (bif:contains) finds nothing.
+                FILTER(CONTAINS(LCASE(?label), LCASE(?query)))
             }
             #LIMIT#
         }
@@ -24,7 +26,7 @@ WHERE {
         OPTIONAL { ?uri skos:prefLabel ?prefLabel }
         OPTIONAL { ?uri skos:altLabel ?altLabel }
         OPTIONAL {
-            ?uri hg:liesIn <http://sws.geonames.org/2759793/> # Gemeente Amsterdam
+            ?uri hg:liesIn/rdf:value <http://www.gemeentegeschiedenis.nl/gemeentenaam/Amsterdam>
             BIND("Straat in Gemeente Amsterdam" AS ?scopeNote)
         }
         OPTIONAL { ?uri owl:sameAs ?exactMatch_uri } # Has no labels.

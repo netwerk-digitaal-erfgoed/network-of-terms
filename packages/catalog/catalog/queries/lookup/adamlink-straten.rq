@@ -1,6 +1,7 @@
 PREFIX hg: <http://rdf.histograph.io/>
 PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
 PREFIX owl: <http://www.w3.org/2002/07/owl#>
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 
 CONSTRUCT {
     ?uri a skos:Concept ;
@@ -26,7 +27,7 @@ WHERE {
             UNION { ?uri skos:prefLabel ?prefLabel }
             UNION { ?uri skos:altLabel ?altLabel }
             UNION {
-                ?uri hg:liesIn <http://sws.geonames.org/2759793/> # Gemeente Amsterdam
+                ?uri hg:liesIn/rdf:value <http://www.gemeentegeschiedenis.nl/gemeentenaam/Amsterdam>
                 BIND("Straat in Gemeente Amsterdam" AS ?scopeNote)
             }
             UNION { ?uri owl:sameAs ?exactMatch_uri } # Has no labels.
