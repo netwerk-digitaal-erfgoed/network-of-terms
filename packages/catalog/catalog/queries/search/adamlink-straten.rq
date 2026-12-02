@@ -1,6 +1,8 @@
+PREFIX geo: <http://www.opengis.net/ont/geosparql#>
 PREFIX hg: <http://rdf.histograph.io/>
 PREFIX owl: <http://www.w3.org/2002/07/owl#>
 PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX schema: <https://schema.org/>
 PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
 
 CONSTRUCT {
@@ -9,6 +11,12 @@ CONSTRUCT {
         skos:altLabel ?altLabel ;
         skos:scopeNote ?scopeNote ;
         skos:exactMatch ?exactMatch_uri .
+    # Coordinates on the place itself rather than on a schema:GeoCoordinates node, because the
+    # endpoint builds at most 10,000 statements. ?located is ?uri, on the one row with its geometry.
+    ?uri a schema:Place ;
+        schema:name ?prefLabel .
+    ?located schema:latitude ?latitude ;
+        schema:longitude ?longitude .
 }
 WHERE {
     GRAPH <https://lod.uba.uva.nl/ATM/Adamlink/graphs/streets> {
@@ -23,12 +31,34 @@ WHERE {
             #LIMIT#
         }
 
-        OPTIONAL { ?uri skos:prefLabel ?prefLabel }
-        OPTIONAL { ?uri skos:altLabel ?altLabel }
-        OPTIONAL {
-            ?uri hg:liesIn/rdf:value <http://www.gemeentegeschiedenis.nl/gemeentenaam/Amsterdam>
-            BIND("Straat in Gemeente Amsterdam" AS ?scopeNote)
+        # One UNION branch per independently multi-valued property, and not an OPTIONAL group:
+        # see “One UNION branch per multi-valued property” in the catalog README.
+        {
+            { ?uri a hg:Street }
+            UNION { ?uri skos:prefLabel ?prefLabel }
+            UNION { ?uri skos:altLabel ?altLabel }
+            UNION {
+                ?uri hg:liesIn/rdf:value <http://www.gemeentegeschiedenis.nl/gemeentenaam/Amsterdam>
+                BIND("Straat in Gemeente Amsterdam" AS ?scopeNote)
+            }
+            UNION { ?uri owl:sameAs ?exactMatch_uri } # Has no labels.
+            # One geometry per street, so that latitude and longitude come from the same one.
+            UNION {
+                ?uri geo:hasGeometry/geo:asWKT ?wkt .
+                FILTER NOT EXISTS {
+                    ?uri geo:hasGeometry/geo:asWKT ?otherWkt .
+                    FILTER(STR(?otherWkt) < STR(?wkt))
+                }
+                BIND(?uri AS ?located)
+            }
         }
-        OPTIONAL { ?uri owl:sameAs ?exactMatch_uri } # Has no labels.
     }
+    # The middle of the street’s bounding box. Virtuoso has no centroid function; the endpoint
+    # refuses the bif: prefix but accepts the <bif:…> IRIs. Virtuoso got these wrong elsewhere:
+    # inside the UNION branch or a subquery, it computed the box once and gave every street in a
+    # lookup batch the first street’s coordinates, and it ignored an IF around them. On rows
+    # without a geometry they are 1.0E38, which ?located leaves out of the result.
+    BIND(IF(BOUND(?wkt), <bif:st_geomfromtext>(STR(?wkt)), ?noShape) AS ?shape)
+    BIND((<bif:st_ymin>(?shape) + <bif:st_ymax>(?shape)) / 2 AS ?latitude)
+    BIND((<bif:st_xmin>(?shape) + <bif:st_xmax>(?shape)) / 2 AS ?longitude)
 }

@@ -5,6 +5,8 @@ PREFIX roar: <https://w3id.org/roar#>
 PREFIX schema: <https://schema.org/>
 PREFIX bag: <http://bag.basisregistraties.overheid.nl/def/bag#>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX geo: <http://www.opengis.net/ont/geosparql#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
 
 CONSTRUCT {
     ?uri a skos:Concept ;
@@ -15,6 +17,12 @@ CONSTRUCT {
         rdfs:seeAlso ?seeAlso_uri .
 
     ?seeAlso_uri skos:prefLabel ?seeAlso_label .
+    # Coordinates on the place itself rather than on a schema:GeoCoordinates node, because the
+    # endpoint builds at most 10,000 statements.
+    ?uri a schema:Place ;
+        schema:name ?prefLabel ;
+        schema:latitude ?latitude ;
+        schema:longitude ?longitude .
 }
 # The properties below stay in OPTIONALs rather than becoming UNION branches, because the blocks
 # below depend on each other through ?exactMatch_uri and ?geo and a UNION would leave one side of
@@ -47,6 +55,18 @@ WHERE {
             ?seeAlso_uri schema:geoContains ?geo ;
                       skos:altLabel ?seeAlso_label .
         }
+        # One point per address, not their middle: a few have points kilometres apart.
+        OPTIONAL {
+            ?uri schema:geoContains/geo:asWKT ?wkt .
+            FILTER NOT EXISTS {
+                ?uri schema:geoContains/geo:asWKT ?otherWkt .
+                FILTER(STR(?otherWkt) < STR(?wkt))
+            }
+        }
     }
+    # Every address geometry is a POINT(longitude latitude). The BINDs are outside the OPTIONAL
+    # because Virtuoso runs a BIND inside one even when it does not match.
+    BIND(xsd:decimal(REPLACE(STR(?wkt), "^POINT\\(([^ ]+) ([^ )]+)\\)$", "$2")) AS ?latitude)
+    BIND(xsd:decimal(REPLACE(STR(?wkt), "^POINT\\(([^ ]+) ([^ )]+)\\)$", "$1")) AS ?longitude)
 }
 LIMIT 10000
