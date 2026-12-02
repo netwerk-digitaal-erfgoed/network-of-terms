@@ -1,4 +1,7 @@
+PREFIX organization: <https://data.niod.nl/organizationsWO2/>
+PREFIX schema: <https://schema.org/>
 PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+PREFIX wgs84: <http://www.w3.org/2003/01/geo/wgs84_pos#>
 
 CONSTRUCT {
     ?uri a skos:Concept ;
@@ -11,6 +14,16 @@ CONSTRUCT {
         skos:exactMatch ?exactMatch_uri .
     ?broader_uri skos:prefLabel ?broader_prefLabel .
     ?narrower_uri skos:prefLabel ?narrower_prefLabel .
+    ?uri a ?type ;
+        schema:name ?name ;
+        schema:geo ?geo ;
+        schema:foundingDate ?foundingDate ;
+        schema:dissolutionDate ?dissolutionDate ;
+        schema:location ?location .
+    ?geo a schema:GeoCoordinates ;
+        schema:latitude ?latitude ;
+        schema:longitude ?longitude .
+    ?location skos:prefLabel ?location_prefLabel .
 }
 WHERE {
     # For example:
@@ -63,6 +76,45 @@ WHERE {
         }
         UNION {
             ?uri skos:exactMatch ?exactMatch_uri . # Has no labels.
+        }
+        # What the thesaurus states about the places and organizations its terms denote.
+        UNION { ?uri a wgs84:SpatialThing . BIND(schema:Place AS ?type) }
+        UNION { ?uri a <http://schema.org/Organization> . BIND(schema:Organization AS ?type) }
+        # A place’s name without the qualifier that tells homonyms apart, by region or by kind:
+        # ‘Hoorn (Z-H)’, ‘Bergstraat (Rotterdam)’, ‘Bautzen (Strafanstalt)’.
+        UNION {
+            ?uri a wgs84:SpatialThing ; skos:prefLabel ?placeLabel .
+            FILTER(LANG(?placeLabel) = "nl")
+            BIND(REPLACE(?placeLabel, "( \\([^()]*\\))+$", "") AS ?name)
+        }
+        # Both coordinates are read together, so a place with only one of them has none. Two places
+        # have one out of range, and those are left out.
+        UNION {
+            ?uri a wgs84:SpatialThing ; wgs84:lat ?latitude ; wgs84:long ?longitude .
+            FILTER(ABS(?latitude) <= 90 && ABS(?longitude) <= 180)
+            # One IRI per term to hang the coordinates off, as the GeoNames query explains.
+            BIND(IRI(CONCAT(STR(?uri), "#geo")) AS ?geo)
+        }
+        # When an organization was founded or set up, and when it ended, as its scope note tells:
+        # ‘werd opgericht op 1 september 1938’.
+        UNION {
+            ?uri a <http://schema.org/Organization> ; organization:startDate ?startDate .
+            BIND(STR(?startDate) AS ?foundingDate)
+            FILTER(REGEX(?foundingDate, "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
+        }
+        UNION {
+            ?uri a <http://schema.org/Organization> ; organization:endDate ?endDate .
+            BIND(STR(?endDate) AS ?dissolutionDate)
+            FILTER(REGEX(?dissolutionDate, "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
+        }
+        # Where an organization is or was: a place term in this thesaurus, often an address.
+        UNION {
+            ?uri a <http://schema.org/Organization> ; wgs84:location ?location .
+            FILTER(isIRI(?location))
+            OPTIONAL {
+                ?location skos:prefLabel ?location_prefLabel .
+                FILTER(LANG(?location_prefLabel) = "nl")
+            }
         }
     }
 }
