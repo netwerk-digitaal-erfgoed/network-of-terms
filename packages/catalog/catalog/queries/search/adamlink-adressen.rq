@@ -19,11 +19,12 @@ CONSTRUCT {
 WHERE {
     GRAPH <https://lod.uba.uva.nl/ATM/Adamlink/graphs/addresses> {
         {
-            SELECT ?uri WHERE {
+            SELECT DISTINCT ?uri WHERE {
                 ?uri a hg:Address ;
                     ?predicate ?label .
                 VALUES ?predicate { rdfs:label skos:prefLabel skos:altLabel }
-                ?label <bif:contains> ?virtuosoQuery .
+                # The endpoint’s free-text index (bif:contains) finds nothing.
+                FILTER(CONTAINS(LCASE(?label), LCASE(?query)))
             }
             #LIMIT#
         }
