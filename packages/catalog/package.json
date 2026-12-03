@@ -34,7 +34,7 @@
     "!**/*.tsbuildinfo"
   ],
   "dependencies": {
-    "@comunica/query-sparql-rdfjs": "5.4.1",
+    "@comunica/query-sparql-rdfjs": "5.5.1",
     "@netwerk-digitaal-erfgoed/network-of-terms-query": "*",
     "@rdfjs/types": "2.0.1",
     "globby": "16.2.4",
@@ -45,7 +45,7 @@
     "tslib": "2.9.1"
   },
   "devDependencies": {
-    "@comunica/types": "5.4.0",
+    "@comunica/types": "5.5.1",
     "@types/n3": "1.26.6",
     "@types/rdf-ext": "2.5.2",
     "@types/sparqljs": "^3.1.12",
