@@ -41,7 +41,7 @@
     "fetch-sparql-endpoint": "7.3.0",
     "jest-dev-server": "11.0.0",
     "joi": "18.3.2",
-    "nock": "15.0.6",
+    "nock": "15.0.7",
     "pino": "10.4.0",
     "pretty-ms": "10.0.0",
     "rdf-data-factory": "2.1.0",
