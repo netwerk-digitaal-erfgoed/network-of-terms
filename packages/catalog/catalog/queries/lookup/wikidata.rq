@@ -90,16 +90,28 @@ WHERE {
             FILTER(?deathDate_precision >= 9 && !STRSTARTS(STR(?deathDate_time), "-") && !STRSTARTS(STR(?deathDate_time), "0000"))
             BIND(SUBSTR(STR(?deathDate_time), 1, IF(?deathDate_precision = 9, 4, IF(?deathDate_precision = 10, 7, 10))) AS ?deathDate)
         }
-        # Given and family names are items; their labels are the names.
+        # Given and family names are items; their labels are the names. The ‘mul’ label where an item
+        # has one, valid in every language, so that a name comes back once in each: the API chooses
+        # a language over all of a person’s names, and Johann (Q11122389) has no Dutch label.
         UNION {
             ?uri wdt:P31 wd:Q5 ; wdt:P735 ?givenName_item .
             ?givenName_item rdfs:label ?givenName .
-            FILTER(LANG(?givenName) IN ("nl", "en", "mul"))
+            FILTER(
+                LANG(?givenName) = "mul"
+                || LANG(?givenName) IN ("nl", "en") && NOT EXISTS {
+                    ?givenName_item rdfs:label ?givenName_mul . FILTER(LANG(?givenName_mul) = "mul")
+                }
+            )
         }
         UNION {
             ?uri wdt:P31 wd:Q5 ; wdt:P734 ?familyName_item .
             ?familyName_item rdfs:label ?familyName .
-            FILTER(LANG(?familyName) IN ("nl", "en", "mul"))
+            FILTER(
+                LANG(?familyName) = "mul"
+                || LANG(?familyName) IN ("nl", "en") && NOT EXISTS {
+                    ?familyName_item rdfs:label ?familyName_mul . FILTER(LANG(?familyName_mul) = "mul")
+                }
+            )
         }
         UNION {
             ?uri wdt:P31 wd:Q5 ; wdt:P19 ?birthPlace .
