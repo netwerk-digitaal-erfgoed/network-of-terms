@@ -61,9 +61,12 @@
   ],
   "release": {
     "projectsRelationship": "independent",
+    "git": {
+      "commit": false,
+      "tag": true
+    },
     "version": {
-      "preVersionCommand": "npx nx run-many -t build",
-      "fallbackCurrentVersionResolver": "disk"
+      "preVersionCommand": "npx nx run-many -t build"
     },
     "changelog": {
       "projectChangelogs": {
