@@ -10,17 +10,21 @@ import {
 import type { IRI } from '@netwerk-digitaal-erfgoed/network-of-terms-query';
 
 const genreIri: IRI = 'http://example.com/genre/1';
+const otherGenreIri: IRI = 'http://example.com/genre/2';
 
-const sparqlResponse = (labels: { language: string; value: string }[]) =>
+const sparqlResponse = (
+  labels: { concept?: IRI; language?: string; value: string }[],
+) =>
   new Response(
     JSON.stringify({
-      head: { vars: ['label'] },
+      head: { vars: ['concept', 'label'] },
       results: {
         bindings: labels.map((label) => ({
+          concept: { type: 'uri', value: label.concept ?? genreIri },
           label: {
             type: 'literal',
             value: label.value,
-            'xml:lang': label.language,
+            ...(label.language && { 'xml:lang': label.language }),
           },
         })),
       },
@@ -44,42 +48,75 @@ afterEach(async () => {
   vi.resetModules();
 });
 
-const importGenre = async () =>
-  import('../src/genre.js').then((m) => m.dereferenceGenre);
+const importGenre = async () => import('../src/genre.js');
 
-const genreEndpoint =
-  'https://api.linkeddata.cultureelerfgoed.nl/datasets/thesauri/onderwerpen-not/sparql';
+const afterExpiry = 86_400_001;
+const afterRetryDelay = 60_001;
 
 describe('dereferenceGenre', () => {
-  it('fetches and caches a genre', async () => {
-    const dereferenceGenre = await importGenre();
+  it('fetches all genres in one query and caches them', async () => {
+    fetchMock.mockImplementation(async () =>
+      sparqlResponse([
+        { language: 'nl', value: 'Testgenre' },
+        { language: 'en', value: 'Test genre' },
+        { concept: otherGenreIri, language: 'nl', value: 'Ander genre' },
+      ]),
+    );
+    const { dereferenceGenre, genreEndpoint } = await importGenre();
 
     const result = await dereferenceGenre(genreIri);
 
-    expect(result).not.toBeNull();
-    expect(result!.name.nl).toEqual('Testgenre');
+    expect(result!.iri).toEqual(genreIri);
+    expect(result!.name).toEqual({ nl: 'Testgenre', en: 'Test genre' });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const url = new URL(fetchMock.mock.calls[0][0]);
     expect(`${url.origin}${url.pathname}`).toEqual(genreEndpoint);
-    expect(url.searchParams.get('query')).toContain(`<${genreIri}>`);
+    expect(url.searchParams.get('query')).toContain(
+      'SELECT ?concept ?label WHERE { ?concept a skos:Concept ; skos:prefLabel ?label }',
+    );
 
-    // Second call should return cached data without querying again.
-    const cached = await dereferenceGenre(genreIri);
-    expect(cached!.name.nl).toEqual('Testgenre');
+    // Other genres come from the same cached result without querying again.
+    const other = await dereferenceGenre(otherGenreIri);
+    expect(other!.name).toEqual({ nl: 'Ander genre' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends a single query for concurrent lookups', async () => {
+    const { dereferenceGenre } = await importGenre();
+
+    const results = await Promise.all([
+      dereferenceGenre(genreIri),
+      dereferenceGenre(genreIri),
+      dereferenceGenre(otherGenreIri),
+    ]);
+
+    expect(results.map((result) => result?.name.nl)).toEqual([
+      'Testgenre',
+      'Testgenre',
+      undefined,
+    ]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns null when fetch fails, and does not query again within the retry delay', async () => {
+    fetchMock.mockRejectedValue(new Error('Network error'));
+    const { dereferenceGenre } = await importGenre();
+
+    expect(await dereferenceGenre(genreIri)).toBeNull();
+    expect(await dereferenceGenre(genreIri)).toBeNull();
+
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('returns stale data and refreshes in the background when cache expires', async () => {
-    const dereferenceGenre = await importGenre();
+    const { dereferenceGenre } = await importGenre();
 
     // Prime the cache.
     await dereferenceGenre(genreIri);
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
     // Expire the cache.
-    vi.spyOn(Date, 'now')
-      .mockReturnValueOnce(Date.now() + 86_400_001) // expired check
-      .mockReturnValue(Date.now() + 86_400_001); // new cache entry
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + afterExpiry);
 
     // Update mock to return new data for the background refresh.
     fetchMock.mockImplementation(async () =>
@@ -91,59 +128,32 @@ describe('dereferenceGenre', () => {
     expect(stale!.name.nl).toEqual('Testgenre');
 
     // Wait for background refresh to complete.
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-  });
-
-  it('returns null when fetch fails and no cache exists', async () => {
-    fetchMock.mockRejectedValue(new Error('Network error'));
-    const dereferenceGenre = await importGenre();
-
-    const result = await dereferenceGenre(genreIri);
-
-    expect(result).toBeNull();
+    await vi.waitFor(async () =>
+      expect((await dereferenceGenre(genreIri))!.name.nl).toEqual(
+        'Updated genre',
+      ),
+    );
   });
 
   it('returns null when the upstream answers with an error status', async () => {
     fetchMock.mockImplementation(
       async () => new Response('Not found', { status: 404 }),
     );
-    const dereferenceGenre = await importGenre();
+    const { dereferenceGenre } = await importGenre();
 
     const result = await dereferenceGenre(genreIri);
 
     expect(result).toBeNull();
   });
 
-  it('does not query the endpoint for an IRI that cannot be put in a query', async () => {
-    const dereferenceGenre = await importGenre();
-
-    const result = await dereferenceGenre('http://example.com/> } # ');
-
-    expect(result).toBeNull();
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
   it('ignores labels without a language', async () => {
-    fetchMock.mockImplementation(
-      async () =>
-        new Response(
-          JSON.stringify({
-            results: {
-              bindings: [
-                { label: { type: 'literal', value: 'Zonder taal' } },
-                {
-                  label: {
-                    type: 'literal',
-                    value: 'Testgenre',
-                    'xml:lang': 'nl',
-                  },
-                },
-              ],
-            },
-          }),
-        ),
+    fetchMock.mockImplementation(async () =>
+      sparqlResponse([
+        { value: 'Zonder taal' },
+        { language: 'nl', value: 'Testgenre' },
+      ]),
     );
-    const dereferenceGenre = await importGenre();
+    const { dereferenceGenre } = await importGenre();
 
     const result = await dereferenceGenre(genreIri);
 
@@ -152,12 +162,13 @@ describe('dereferenceGenre', () => {
 
   it('does not cache empty results when upstream returns no labels', async () => {
     fetchMock.mockImplementation(async () => sparqlResponse([]));
-    const dereferenceGenre = await importGenre();
+    const { dereferenceGenre } = await importGenre();
 
     const result = await dereferenceGenre(genreIri);
     expect(result).toBeNull();
 
-    // Recovery: upstream starts returning labels on the next call.
+    // Recovery: upstream returns labels on the first call after the retry delay.
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + afterRetryDelay);
     fetchMock.mockImplementation(async () =>
       sparqlResponse([{ language: 'nl', value: 'Testgenre' }]),
     );
@@ -169,13 +180,13 @@ describe('dereferenceGenre', () => {
   });
 
   it('keeps stale data when background refresh fails', async () => {
-    const dereferenceGenre = await importGenre();
+    const { dereferenceGenre } = await importGenre();
 
     // Prime the cache.
     await dereferenceGenre(genreIri);
 
     // Expire the cache and make refresh fail.
-    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 86_400_001);
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + afterExpiry);
     fetchMock.mockRejectedValue(new Error('Server down'));
 
     // Should still return stale data.
@@ -191,13 +202,13 @@ describe('dereferenceGenre', () => {
   });
 
   it('does not trigger multiple concurrent refreshes', async () => {
-    const dereferenceGenre = await importGenre();
+    const { dereferenceGenre } = await importGenre();
 
     // Prime the cache.
     await dereferenceGenre(genreIri);
 
     // Expire the cache.
-    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 86_400_001);
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + afterExpiry);
 
     // Make refresh slow.
     fetchMock.mockImplementation(
@@ -214,7 +225,7 @@ describe('dereferenceGenre', () => {
     // Call multiple times while refresh is pending.
     await dereferenceGenre(genreIri);
     await dereferenceGenre(genreIri);
-    await dereferenceGenre(genreIri);
+    await dereferenceGenre(otherGenreIri);
 
     // Wait for background refresh.
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
