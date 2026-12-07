@@ -102,9 +102,11 @@ describe('Server', () => {
     expect(results.q2.result).toHaveLength(2);
     expect(results.q2.result[0].name).toEqual('Kunstige dingen');
     expect(results.q2.result[0].score).toEqual(62.5); // Match of ‘things’ in prefLabel ‘All things art’.
-    expect(results.q2.result[1].description).toEqual(
-      'mooie geschilderde dingen • en nog meer',
-    ); // Result has no prefLabel.
+    // Result has no prefLabel, so its altLabels describe it, in the order the source returns them.
+    expect(results.q2.result[1].description.split(' • ').sort()).toEqual([
+      'en nog meer',
+      'mooie geschilderde dingen',
+    ]);
     expect(results.q2.result[1].score).toEqual(28.57); // Match of ‘things’ in altLabel ‘painted things that can be beautiful’.
 
     expect(results.q3.result).toEqual([]); // No results.
@@ -572,6 +574,9 @@ describe('Server', () => {
     });
     expect(response.statusCode).toEqual(200);
     const results = JSON.parse(response.body);
+    expect(
+      results.rows['https://example.com/resources/rembrandt'].occupations,
+    ).toHaveLength(4);
     expect(results.rows).toEqual({
       'https://example.com/resources/rembrandt': {
         prefLabels: [{ str: 'Rembrandt' }],
@@ -584,13 +589,14 @@ describe('Server', () => {
         genders: [{ str: 'https://schema.org/Male' }],
         givenNames: [{ str: 'Rembrandt' }],
         familyNames: [{ str: 'van Rijn' }],
-        // Each role by its Dutch name, so the English names of the same roles are left out.
-        occupations: [
+        // Each role by its Dutch name, so the English names of the same roles are left out. They
+        // come in the order the source returns them.
+        occupations: expect.arrayContaining([
           { str: 'schilder' },
           { str: 'etser' },
           { str: 'kunstverzamelaar' },
           { str: 'werkzaam' },
-        ],
+        ]),
         nationalities: [{ str: 'Noord-Nederlands' }],
         parents: [],
         children: [
@@ -722,11 +728,16 @@ describe('Server', () => {
       method: 'GET',
       url: '/preview/https://example.com/resources/rembrandt',
     });
-    expect(response.body).toMatch(
-      new RegExp(
-        '<dt>Beroep</dt>\\s*<dd>schilder &#8226; etser &#8226; kunstverzamelaar &#8226; werkzaam</dd>',
-      ),
-    );
+    // Occupations come in the order the source returns them.
+    const occupations = response.body.match(
+      /<dt>Beroep<\/dt>\s*<dd>([^<]*)<\/dd>/,
+    )?.[1];
+    expect(occupations?.split(' &#8226; ').sort()).toEqual([
+      'etser',
+      'kunstverzamelaar',
+      'schilder',
+      'werkzaam',
+    ]);
     expect(response.body).toMatch(
       new RegExp('<dt>Gender</dt>\\s*<dd>man</dd>'),
     );

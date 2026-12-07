@@ -176,27 +176,33 @@ describe('Server', () => {
     const prefLabels = body.data.terms[0].result.terms.map(
       ({ prefLabel }: { prefLabel: string[] }) => prefLabel[0] ?? '',
     );
-    expect(prefLabels).toEqual([
-      'Rembrandt',
-      'Nachtwacht',
-      'Kunstige dingen',
-      '',
-      'Halvewegen',
-      'Maastricht (NL)',
-      'Marion Michelle Koblitz',
-      'Mulisch, Harry',
-      'Naamloos',
-      'Nergenshuizen',
-      'Nergensland',
-      'Onbekende schilder',
-      '',
-      'Petrus Regout & Co.',
-      'Rembrandt',
-      '',
-      'Rijnland',
-      'Société Céramique, N.V.',
-      'Turner, William',
-    ]); // Results with score must come first.
+    // Results with score must come first.
+    expect(prefLabels.slice(0, 2)).toEqual(['Rembrandt', 'Nachtwacht']);
+    // The rest sort by a term’s first label in any language, and which label comes first depends
+    // on the order in which the source returns them, so only the set is fixed.
+    expect([...prefLabels].sort()).toEqual(
+      [
+        'Rembrandt',
+        'Nachtwacht',
+        'Kunstige dingen',
+        '',
+        'Halvewegen',
+        'Maastricht (NL)',
+        'Marion Michelle Koblitz',
+        'Mulisch, Harry',
+        'Naamloos',
+        'Nergenshuizen',
+        'Nergensland',
+        'Onbekende schilder',
+        '',
+        'Petrus Regout & Co.',
+        'Rembrandt',
+        '',
+        'Rijnland',
+        'Société Céramique, N.V.',
+        'Turner, William',
+      ].sort(),
+    );
 
     const relatedPrefLabels = artwork.related.map(
       ({ prefLabel }: { prefLabel: string[] }) => prefLabel[0] ?? '',
@@ -440,36 +446,40 @@ describe('Server', () => {
       { uri: null, name: [{ language: 'nl', value: 'Amsterdam (stad)' }] },
     ]);
     // Occupations the source only names are roles named by them, one per name; a schema:Role
-    // node it constructs comes with its occupation or name and its period.
-    expect(term.result.person.hasOccupation).toEqual([
-      {
-        occupation: null,
-        roleName: [{ language: 'nl', value: 'schilder' }],
-        startDate: null,
-        endDate: null,
-      },
-      {
-        occupation: null,
-        roleName: [{ language: 'nl', value: 'etser' }],
-        startDate: null,
-        endDate: null,
-      },
-      {
-        occupation: {
-          uri: 'https://example.com/occupations/art-collector',
-          name: [{ language: 'nl', value: 'kunstverzamelaar' }],
+    // node it constructs comes with its occupation or name and its period. They come in the
+    // order the source returns them.
+    expect(term.result.person.hasOccupation).toHaveLength(4);
+    expect(term.result.person.hasOccupation).toEqual(
+      expect.arrayContaining([
+        {
+          occupation: null,
+          roleName: [{ language: 'nl', value: 'schilder' }],
+          startDate: null,
+          endDate: null,
         },
-        roleName: [],
-        startDate: '1625',
-        endDate: '1669',
-      },
-      {
-        occupation: null,
-        roleName: [{ language: 'nl', value: 'werkzaam' }],
-        startDate: '1625',
-        endDate: '1669',
-      },
-    ]);
+        {
+          occupation: null,
+          roleName: [{ language: 'nl', value: 'etser' }],
+          startDate: null,
+          endDate: null,
+        },
+        {
+          occupation: {
+            uri: 'https://example.com/occupations/art-collector',
+            name: [{ language: 'nl', value: 'kunstverzamelaar' }],
+          },
+          roleName: [],
+          startDate: '1625',
+          endDate: '1669',
+        },
+        {
+          occupation: null,
+          roleName: [{ language: 'nl', value: 'werkzaam' }],
+          startDate: '1625',
+          endDate: '1669',
+        },
+      ]),
+    );
     expect(term.result.person.nationality).toEqual([
       { uri: null, name: [{ language: 'nl', value: 'Noord-Nederlands' }] },
     ]);
@@ -568,11 +578,14 @@ describe('Server', () => {
     expect(person.deathPlace).toEqual([
       { uri: null, name: [{ language: 'nl', value: 'Amsterdam (stad)' }] },
     ]);
-    expect(
-      person.hasOccupation.map((role: { roleName: { value: string }[] }) =>
+    const roleNames = person.hasOccupation.map(
+      (role: { roleName: { value: string }[] }) =>
         role.roleName.map((name) => name.value),
-      ),
-    ).toEqual([['schilder'], ['etser'], [], ['werkzaam']]);
+    );
+    expect(roleNames).toHaveLength(4);
+    expect(roleNames).toEqual(
+      expect.arrayContaining([['schilder'], ['etser'], [], ['werkzaam']]),
+    );
     expect(person.nationality).toHaveLength(1);
   });
 
@@ -628,6 +641,7 @@ describe('Server', () => {
       name: [{ language: 'nl', value: 'Maastricht (stad)' }],
       addressCountry: null,
     };
+    expect(term.result.organization.location).toHaveLength(2);
     expect(term.result.organization).toEqual({
       additionalType: [
         {
@@ -637,15 +651,16 @@ describe('Server', () => {
       ],
       foundingDate: '1863',
       dissolutionDate: '1958',
-      // A place the source links, and an address it states only as text, untagged and so Dutch.
-      location: [
+      // A place the source links, and an address it states only as text, untagged and so Dutch,
+      // in the order the source returns them.
+      location: expect.arrayContaining([
         maastricht,
         {
           uri: null,
           name: [{ language: 'nl', value: 'Maastricht' }],
           addressCountry: 'NL',
         },
-      ],
+      ]),
       parentOrganization: [
         {
           uri: 'https://example.com/resources/sphinx',
