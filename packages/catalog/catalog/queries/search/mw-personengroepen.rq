@@ -43,11 +43,9 @@ WHERE {
         UNION { ?uri a schema:Person . BIND(schema:Person AS ?denotedType) }
         UNION {
             ?uri a schema:Person ; muziekweb:beginYear ?birthDate .
-            FILTER(REGEX(STR(?birthDate), "^-?[0-9]{4}$"))
         }
         UNION {
             ?uri a schema:Person ; muziekweb:endYear ?deathDate .
-            FILTER(REGEX(STR(?deathDate), "^-?[0-9]{4}$"))
         }
     }
 }

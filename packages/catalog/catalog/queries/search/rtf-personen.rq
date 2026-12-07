@@ -48,9 +48,8 @@ WHERE {
     # What the thesaurus states about the person is in a graph of its own. The group is not an
     # OPTIONAL and its first branch matches every term, for the reasons the catalog README gives. A
     # place or occupation is a GeoNames, Wikidata or AAT IRI, or a literal where the source only has a
-    # name. The IRIs stay unnamed: the source names them only in its staging graph. Dates that are
-    # not plain ISO 8601 dates, such as `850` or `1902-09-26T00:00+00:00`, are left out rather than
-    # passed on as EDTF.
+    # name. The IRIs stay unnamed: the source names them only in its staging graph. Dates are read
+    # as published: the query package reads `850` as `0850`, and leaves out what it cannot read.
     {
         {
             GRAPH <https://fryslan.regiotermen.nl/personen> {
@@ -67,11 +66,9 @@ WHERE {
                 UNION { ?uri schema:familyName ?familyName }
                 UNION {
                     ?uri schema:birthDate ?birthDate .
-                    FILTER(REGEX(STR(?birthDate), "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
                 }
                 UNION {
                     ?uri schema:deathDate ?deathDate .
-                    FILTER(REGEX(STR(?deathDate), "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
                 }
                 UNION { ?uri schema:birthPlace ?birthPlace }
                 UNION { ?uri schema:deathPlace ?deathPlace }

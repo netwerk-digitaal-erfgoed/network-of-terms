@@ -210,6 +210,51 @@ describe('TermsTransformer', () => {
       expect(term.person?.deathDates).toEqual(['1669-10-04']);
     });
 
+    it('repairs a catalogue date notation and leaves out a date it cannot read', () => {
+      const [term] = transform(
+        person(
+          dataFactory.quad(
+            rembrandt,
+            schema('birthDate'),
+            dataFactory.literal('ca. 1548'),
+          ),
+          dataFactory.quad(
+            rembrandt,
+            schema('birthDate'),
+            dataFactory.literal('voor 1721'),
+          ),
+          dataFactory.quad(
+            rembrandt,
+            schema('birthDate'),
+            dataFactory.literal('c.1548'),
+          ),
+          dataFactory.quad(
+            rembrandt,
+            schema('birthDate'),
+            dataFactory.namedNode('https://example.com/not-a-date'),
+          ),
+          dataFactory.quad(
+            rembrandt,
+            schema('deathDate'),
+            dataFactory.literal('1710/11'),
+          ),
+          dataFactory.quad(
+            rembrandt,
+            schema('deathDate'),
+            dataFactory.literal(
+              '1902-09-26T00:00:00+00:00',
+              dataFactory.namedNode(
+                'http://www.w3.org/2001/XMLSchema#dateTime',
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(term.person?.birthDates).toEqual(['1548~']);
+      expect(term.person?.deathDates).toEqual(['1710/1711', '1902-09-26']);
+    });
+
     it('collects each description the source states, dropping blank ones and IRIs', () => {
       const [term] = transform(
         person(
@@ -1034,6 +1079,33 @@ describe('TermsTransformer', () => {
         '1925',
         '2020',
       ]);
+    });
+
+    it('repairs event dates and sorts them in time', () => {
+      const event = (id: string, startDate: RDF.Quad_Object) => [
+        dataFactory.quad(ceramique, schema('event'), dataFactory.blankNode(id)),
+        dataFactory.quad(
+          dataFactory.blankNode(id),
+          schema('startDate'),
+          startDate,
+        ),
+      ];
+      const [term] = transform(
+        organization(
+          ...event('notation', dataFactory.literal('ca. 1650')),
+          ...event('century', dataFactory.literal('17e eeuw')),
+          ...event('recent-bce', dataFactory.literal('101 v. Chr.')),
+          ...event('early-bce', dataFactory.literal('361 v. Chr.')),
+          ...event('open', dataFactory.literal('../1600')),
+          // Neither is a date, so the events state nothing and are left out.
+          ...event('unreadable', dataFactory.literal('Occupation Timespan')),
+          ...event('iri', dataFactory.namedNode('https://example.com/1650')),
+        ),
+      );
+
+      expect(term.organization?.events.map((event) => event.startDate)).toEqual(
+        ['../1600', '-0360', '-0100', '16XX', '1650~'],
+      );
     });
 
     it('does not return a location or an event as a term of its own', () => {

@@ -231,7 +231,7 @@
     "The person’s family name, where the source states it apart from the given name."
     familyName: [LanguageString]!
 
-    "Date of birth, as an EDTF string (Extended Date/Time Format, the Library of Congress profile of ISO 8601-1 and 8601-2): a date at whatever precision the source knows (`1606`, `1606-07`, `1606-07-15`), an interval (`1606-07-15/1607`), or a qualified date (`1620~` for circa, `1643?` for uncertain, `139X` for a decade). Passed through as the source states it, so a source that publishes something else is returned verbatim; the Network of Terms does not validate it. Null when the source states none."
+    "Date of birth, as an EDTF string (Extended Date/Time Format, the Library of Congress profile of ISO 8601-1 and 8601-2): a date at whatever precision the source knows (`1606`, `1606-07`, `1606-07-15`), an interval (`1606-07-15/1607`), or a qualified date (`1620~` for circa, `1643?` for uncertain, `139X` for a decade). A valid date is returned as the source states it, without a time of day or time zone. A catalogue notation is repaired: `ca. 1548` becomes `1548~`, `1710/11` becomes `1710/1711`, `17e eeuw` becomes `16XX`. Null when the source states none, or only something that cannot be read as a date without guessing, such as `voor 1721`."
     birthDate: String
 
     "Date of death, in the same form as `birthDate`."

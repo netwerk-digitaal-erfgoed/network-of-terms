@@ -1,3 +1,4 @@
+import { normalizeDate } from '@lde/date-normalization';
 import type RDF from '@rdfjs/types';
 import { DataFactory } from 'rdf-data-factory';
 import { alphabetically, byIri, firstLabel } from './sort.js';
@@ -47,7 +48,8 @@ export class Place {
  * term’s labels and the alignments on `exactMatches`. A term has one only when it is typed
  * `schema:Person` and its source states at least one of these.
  *
- * Dates are EDTF strings, passed through as the source states them.
+ * Dates are ISO 8601 or EDTF strings: a valid date as the source states it, a catalogue notation
+ * such as `ca. 1548` repaired as EDTF (`1548~`), and what cannot be read without guessing left out.
  */
 export class Person {
   constructor(
@@ -76,7 +78,7 @@ export class Person {
  * least one of these. Named apart from {@link Organization}, which is the organization that
  * publishes a dataset.
  *
- * Dates are EDTF strings, passed through as the source states them, as for a {@link Person}.
+ * Dates are ISO 8601 or EDTF strings, as for a {@link Person}.
  */
 export class DenotedOrganization {
   constructor(
@@ -451,8 +453,8 @@ export class TermsTransformer {
     }
 
     const event = new OrganizationEvent(
-      stringValue(node.startDate),
-      stringValue(node.endDate),
+      dateValue(node.startDate),
+      dateValue(node.endDate),
       this.locations(node.locations),
     );
     return event.startDate === undefined &&
@@ -590,8 +592,8 @@ export class TermsTransformer {
           new OccupationRole(
             occupation,
             roleNames,
-            stringValue(node.startDate),
-            stringValue(node.endDate),
+            dateValue(node.startDate),
+            dateValue(node.endDate),
           ),
         ];
   };
@@ -678,9 +680,8 @@ const sameLocation = (
         other.names.some((otherName) => otherName.equals(name)),
       );
 
-// An event without a start date sorts last, since nothing says when it began. EDTF dates of the
-// same precision sort as strings, compared by code point so the order does not depend on the
-// runtime’s collation.
+// An event without a start date sorts last, since nothing says when it began. Events that began at
+// the same time keep the order the source states them in.
 const byStartDate = (event: OrganizationEvent, other: OrganizationEvent) => {
   if (event.startDate === undefined || other.startDate === undefined) {
     return (
@@ -688,11 +689,22 @@ const byStartDate = (event: OrganizationEvent, other: OrganizationEvent) => {
       Number(other.startDate === undefined)
     );
   }
-  return event.startDate < other.startDate
-    ? -1
-    : event.startDate > other.startDate
-      ? 1
-      : 0;
+  return chronologicalKey(event.startDate) - chronologicalKey(other.startDate);
+};
+
+// An EDTF date as a number that sorts in time, which its text does not before the common era
+// (`-0360` before `-0100`) or with unspecified digits (`16XX` before `1650`): the start of an
+// interval, without its qualifier, with unspecified digits at their lowest. An open start comes
+// first.
+const chronologicalKey = (date: string) => {
+  const start = /^(-?\d+)(?:-(\d{2}))?(?:-(\d{2}))?/.exec(
+    date.split('/')[0].replaceAll('X', '0'),
+  );
+  if (start === null) {
+    return Number.MIN_SAFE_INTEGER;
+  }
+  const [, year, month = '00', day = '00'] = start;
+  return Number(year) * 10_000 + Number(month) * 100 + Number(day);
 };
 
 // Sources are not validated, so a value may be empty or blank; that is no value.
@@ -706,8 +718,22 @@ const nonBlank = (literals: RDF.Literal[]) =>
       literal.termType === 'Literal' && stringValue(literal) !== undefined,
   );
 
-const dateValues = (literals: RDF.Literal[]) =>
-  literals.flatMap((literal) => stringValue(literal) ?? []);
+// A date as EDTF: a valid one as the source states it, a catalogue notation such as `ca. 1548` or
+// `1710/11` repaired (`1548~`, `1710/1711`), and one that cannot be read without guessing, such as
+// `voor 1721`, no date. A time of day and a time zone say nothing about a person’s or
+// organization’s date, so `1902-09-26T00:00:00+00:00` is `1902-09-26`. Sources are not validated,
+// so the object may be no literal at all.
+const dateValue = (literal: RDF.Term | undefined) =>
+  literal?.termType === 'Literal'
+    ? normalizeDate({ value: literal.value, datatype: literal.datatype.value })
+        ?.value.replace(/T.*$/, '')
+        .replace(/(?:Z|[+-]\d{2}:\d{2})$/, '')
+    : undefined;
+
+// Two notations of one date, such as `c.1804` and `ca. 1804`, are one date.
+const dateValues = (literals: RDF.Term[]) => [
+  ...new Set(literals.flatMap((literal) => dateValue(literal) ?? [])),
+];
 
 // A coordinate that is not a finite number becomes no coordinate: `Number('')` would silently
 // place the term at 0°, 0°.

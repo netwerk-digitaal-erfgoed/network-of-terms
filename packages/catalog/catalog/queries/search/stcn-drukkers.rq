@@ -53,18 +53,16 @@ WHERE {
         UNION { ?uri a schema:Person ; schema:description ?schema_description }
         # A printer’s occupations and family relations are schema:Role nodes, which are read as
         # they are: the role’s period, and the relation repeated on the role to reach the relative.
-        # A period that is not a plain year, such as `Occupation Timespan`, is left out.
+        # A period that is no date, such as `Occupation Timespan`, is left out by the query package.
         UNION {
             ?uri schema:hasOccupation ?occupationRole .
             ?occupationRole a schema:Role .
             OPTIONAL { ?occupationRole schema:roleName ?occupation_roleName }
             OPTIONAL {
                 ?occupationRole schema:startDate ?occupation_startDate .
-                FILTER(REGEX(STR(?occupation_startDate), "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
             }
             OPTIONAL {
                 ?occupationRole schema:endDate ?occupation_endDate .
-                FILTER(REGEX(STR(?occupation_endDate), "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
             }
         }
         UNION {
