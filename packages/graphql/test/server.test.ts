@@ -176,33 +176,29 @@ describe('Server', () => {
     const prefLabels = body.data.terms[0].result.terms.map(
       ({ prefLabel }: { prefLabel: string[] }) => prefLabel[0] ?? '',
     );
-    // Results with score must come first.
-    expect(prefLabels.slice(0, 2)).toEqual(['Rembrandt', 'Nachtwacht']);
-    // The rest sort by a term’s first label in any language, and which label comes first depends
-    // on the order in which the source returns them, so only the set is fixed.
-    expect([...prefLabels].sort()).toEqual(
-      [
-        'Rembrandt',
-        'Nachtwacht',
-        'Kunstige dingen',
-        '',
-        'Halvewegen',
-        'Maastricht (NL)',
-        'Marion Michelle Koblitz',
-        'Mulisch, Harry',
-        'Naamloos',
-        'Nergenshuizen',
-        'Nergensland',
-        'Onbekende schilder',
-        '',
-        'Petrus Regout & Co.',
-        'Rembrandt',
-        '',
-        'Rijnland',
-        'Société Céramique, N.V.',
-        'Turner, William',
-      ].sort(),
-    );
+    // Results with score come first; the rest sort by their alphabetically first prefLabel and
+    // altLabel in any language, so not always by the Dutch label shown here.
+    expect(prefLabels).toEqual([
+      'Rembrandt',
+      'Nachtwacht',
+      'Kunstige dingen', // ‘All things art’
+      '', // ‘another altLabel’
+      '', // ‘Bauhaus’
+      'Halvewegen',
+      'Maastricht (NL)',
+      'Marion Michelle Koblitz',
+      'Mulisch, Harry',
+      'Naamloos',
+      'Nergenshuizen',
+      'Nergensland',
+      'Onbekende schilder',
+      'Petrus Regout & Co.',
+      'Rembrandt',
+      '', // ‘Resource without prefLabel’
+      'Rijnland',
+      'Société Céramique, N.V.',
+      'Turner, William',
+    ]);
 
     const relatedPrefLabels = artwork.related.map(
       ({ prefLabel }: { prefLabel: string[] }) => prefLabel[0] ?? '',
