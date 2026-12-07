@@ -51,7 +51,7 @@
       "@value": "Termen voor het beschrijven van de geschiedenis en het erfgoed van Scouting in Nederland: boeken, tijdschriften, evenementen, locaties, organisaties, functies, onderscheidingen en de scoutingmethode."
     }
   ],
-  "inLanguage": "nl",
+  "inLanguage": ["nl"],
   "distribution": [
     {
       "@id": "https://digitaalerfgoed.poolparty.biz/PoolParty/sparql/scoutingthesaurus",
