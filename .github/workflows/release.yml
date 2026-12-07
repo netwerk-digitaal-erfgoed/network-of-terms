@@ -100,6 +100,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    env:
+      # Concept DOI that resolves to the latest version.
+      CONCEPT_DOI: 10.5281/zenodo.10113259
     steps:
       - uses: actions/checkout@v7
         with:
@@ -141,11 +144,27 @@ jobs:
             echo "ARCHIVE=$ARCHIVE"
           } >> $GITHUB_ENV
 
+      # A run that fails after creating its new-version draft, for example on a
+      # timed-out upload, leaves that draft behind. The action then can’t find
+      # the record and every later run fails, so discard the draft first. The
+      # concurrency group guarantees no other run is still working on it.
+      - name: Discard draft left by an earlier run
+        env:
+          ZENODO_TOKEN: ${{ secrets.ZENODO_TOKEN }}
+        run: |
+          curl --fail-with-body --silent --show-error --get https://zenodo.org/api/deposit/depositions \
+            --header "Authorization: Bearer $ZENODO_TOKEN" --data status=draft \
+            | jq -r --arg concept "${CONCEPT_DOI##*.}" '.[] | select((.conceptrecid | tostring) == $concept) | .id' \
+            | while read -r id; do
+                echo "Discarding draft $id"
+                curl --fail-with-body --silent --show-error --request DELETE \
+                  --header "Authorization: Bearer $ZENODO_TOKEN" "https://zenodo.org/api/deposit/depositions/$id"
+              done
+
       - uses: rseng/zenodo-release@a9c88701a0176df755015f8ca4cf8cc754162f27 # main
         with:
           token: ${{ secrets.ZENODO_TOKEN }}
-          # Concept DOI that resolves to the latest version.
-          doi: 10.5281/zenodo.10113259
+          doi: ${{ env.CONCEPT_DOI }}
           version: ${{ env.VERSION }}
           title: '${{ github.repository }}: ${{ env.VERSION }}'
           archive: ${{ env.ARCHIVE }}
