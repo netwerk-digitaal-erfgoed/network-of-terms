@@ -38,14 +38,12 @@ WHERE {
         UNION { ?uri skos:scopeNote ?scopeNote }
         UNION { ?uri owl:sameAs ?exactMatch_uri } # Has no labels.
         UNION { ?uri a ?type . VALUES ?type { schema:Person } }
-        # Dates that are not plain ISO 8601 dates are left out rather than passed on as EDTF.
+        # Dates are read as published; the query package leaves out what it cannot read.
         UNION {
             ?uri schema:birthDate ?birthDate .
-            FILTER(REGEX(STR(?birthDate), "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
         }
         UNION {
             ?uri schema:deathDate ?deathDate .
-            FILTER(REGEX(STR(?deathDate), "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
         }
         # A job title is a role the source only names.
         UNION { ?uri schema:jobTitle ?jobTitle }

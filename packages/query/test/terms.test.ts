@@ -210,6 +210,51 @@ describe('TermsTransformer', () => {
       expect(term.person?.deathDates).toEqual(['1669-10-04']);
     });
 
+    it('repairs a catalogue date notation and leaves out a date it cannot read', () => {
+      const [term] = transform(
+        person(
+          dataFactory.quad(
+            rembrandt,
+            schema('birthDate'),
+            dataFactory.literal('ca. 1548'),
+          ),
+          dataFactory.quad(
+            rembrandt,
+            schema('birthDate'),
+            dataFactory.literal('voor 1721'),
+          ),
+          dataFactory.quad(
+            rembrandt,
+            schema('birthDate'),
+            dataFactory.literal('c.1548'),
+          ),
+          dataFactory.quad(
+            rembrandt,
+            schema('birthDate'),
+            dataFactory.namedNode('https://example.com/not-a-date'),
+          ),
+          dataFactory.quad(
+            rembrandt,
+            schema('deathDate'),
+            dataFactory.literal('1710/11'),
+          ),
+          dataFactory.quad(
+            rembrandt,
+            schema('deathDate'),
+            dataFactory.literal(
+              '1902-09-26T00:00:00+00:00',
+              dataFactory.namedNode(
+                'http://www.w3.org/2001/XMLSchema#dateTime',
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(term.person?.birthDates).toEqual(['1548~']);
+      expect(term.person?.deathDates).toEqual(['1710/1711', '1902-09-26']);
+    });
+
     it('collects each description the source states, dropping blank ones and IRIs', () => {
       const [term] = transform(
         person(

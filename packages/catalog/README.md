@@ -210,16 +210,12 @@ state. The person’s full names are not part of that: they stay on `skos:prefLa
 - Every property is optional, and a term gets a `person` node in the API as soon as any of them is
   constructed. `schema:givenName` and `schema:familyName` only where the source states the split
   itself; never cut a whole name in the query.
-- **Dates pass through as the source states them**, as [EDTF](https://www.loc.gov/standards/datetime/)
-  strings: a plain ISO 8601 date at whatever precision the source knows, an interval
-  `1606-07-15/1607`, or a qualified date `1620~`. Type a value that is more than a plain date with
-  the EDTF datatype, `<http://id.loc.gov/datatypes/edtf/EDTF>`, and leave a plain date untyped:
-  `BIND(IF(CONTAINS(STR(?date), "/"), STRDT(STR(?date), edtf:EDTF), ?date) AS ?dateEdtf)`. Do not
-  normalise a source’s own notation – `ca. 1548`, `16XX`, `1710/11` – inside the query without a
-  tested mapping to EDTF; until there is one, leave the property out rather than construct a
-  value that is not EDTF. Where a source mixes plain dates with its own notation, keep the
-  plain ones only:
-  `FILTER(REGEX(STR(?date), "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))`.
+- **Construct dates as the source states them**; the query package turns each into an
+  [EDTF](https://www.loc.gov/standards/datetime/) string with
+  [`@lde/date-normalization`](https://www.npmjs.com/package/@lde/date-normalization). A valid
+  ISO 8601 or EDTF date passes as it is, a catalogue notation such as `ca. 1548`, `16XX` or
+  `1710/11` is repaired (`1548~`, `16XX`, `1710/1711`), and a value it cannot read without
+  guessing, such as `voor 1721`, is left out. So do not filter or rewrite dates in the query.
   Wikidata states every date as a full timestamp, with its precision apart; its queries cut
   the timestamp to the year, month or day it is precise to, and leave out anything coarser.
 - A place or nationality is an **entity** the source mentions. Construct the source’s own **URI**
@@ -304,7 +300,7 @@ what SKOS cannot state, in Schema.org’s organization properties. The organizat
 ```
 
 - Every property is optional, and a term gets an `organization` node in the API as soon as any of
-  them is constructed. Dates are EDTF strings passed through as for a person.
+  them is constructed. Dates are constructed as for a person.
 - `schema:additionalType` is what kind of organization this is, a URI in the source’s own
   vocabulary, named as for a place.
 - A **location** is a place the source links, by URI and named as above, or an address it states

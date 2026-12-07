@@ -1,3 +1,4 @@
+import { normalizeDate } from '@lde/date-normalization';
 import type RDF from '@rdfjs/types';
 import { DataFactory } from 'rdf-data-factory';
 
@@ -46,7 +47,8 @@ export class Place {
  * term’s labels and the alignments on `exactMatches`. A term has one only when it is typed
  * `schema:Person` and its source states at least one of these.
  *
- * Dates are EDTF strings, passed through as the source states them.
+ * Dates are ISO 8601 or EDTF strings: a valid date as the source states it, a catalogue notation
+ * such as `ca. 1548` repaired as EDTF (`1548~`), and what cannot be read without guessing left out.
  */
 export class Person {
   constructor(
@@ -75,7 +77,7 @@ export class Person {
  * least one of these. Named apart from {@link Organization}, which is the organization that
  * publishes a dataset.
  *
- * Dates are EDTF strings, passed through as the source states them, as for a {@link Person}.
+ * Dates are ISO 8601 or EDTF strings, as for a {@link Person}.
  */
 export class DenotedOrganization {
   constructor(
@@ -450,8 +452,8 @@ export class TermsTransformer {
     }
 
     const event = new OrganizationEvent(
-      stringValue(node.startDate),
-      stringValue(node.endDate),
+      dateValue(node.startDate),
+      dateValue(node.endDate),
       this.locations(node.locations),
     );
     return event.startDate === undefined &&
@@ -589,8 +591,8 @@ export class TermsTransformer {
           new OccupationRole(
             occupation,
             roleNames,
-            stringValue(node.startDate),
-            stringValue(node.endDate),
+            dateValue(node.startDate),
+            dateValue(node.endDate),
           ),
         ];
   };
@@ -705,8 +707,22 @@ const nonBlank = (literals: RDF.Literal[]) =>
       literal.termType === 'Literal' && stringValue(literal) !== undefined,
   );
 
-const dateValues = (literals: RDF.Literal[]) =>
-  literals.flatMap((literal) => stringValue(literal) ?? []);
+// A date as EDTF: a valid one as the source states it, a catalogue notation such as `ca. 1548` or
+// `1710/11` repaired (`1548~`, `1710/1711`), and one that cannot be read without guessing, such as
+// `voor 1721`, no date. A time of day and a time zone say nothing about a person’s or
+// organization’s date, so `1902-09-26T00:00:00+00:00` is `1902-09-26`. Sources are not validated,
+// so the object may be no literal at all.
+const dateValue = (literal: RDF.Term | undefined) =>
+  literal?.termType === 'Literal'
+    ? normalizeDate({ value: literal.value, datatype: literal.datatype.value })
+        ?.value.replace(/T.*$/, '')
+        .replace(/(?:Z|[+-]\d{2}:\d{2})$/, '')
+    : undefined;
+
+// Two notations of one date, such as `c.1804` and `ca. 1804`, are one date.
+const dateValues = (literals: RDF.Term[]) => [
+  ...new Set(literals.flatMap((literal) => dateValue(literal) ?? [])),
+];
 
 // A coordinate that is not a finite number becomes no coordinate: `Number('')` would silently
 // place the term at 0°, 0°.

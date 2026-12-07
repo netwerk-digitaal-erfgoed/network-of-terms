@@ -81,15 +81,13 @@ WHERE {
     # The person’s dates, death place and nationality are each an OPTIONAL of their own, and not the
     # UNION group the lookup query has: with that group, Virtuoso returned more persons than the
     # #LIMIT# above allows. A person rarely has more than one of each, so little multiplies.
-    # Dates that are not plain ISO 8601 dates, such as `c.1804`, `19..` or `--115`, are left out
-    # rather than passed on as EDTF.
+    # Dates are read as published: the query package repairs notations such as `c.1804` and `19..`,
+    # and leaves out what it cannot read, such as `--115`.
     OPTIONAL {
         ?uri schema:birthDate ?birthDate .
-        FILTER(REGEX(STR(?birthDate), "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
     }
     OPTIONAL {
         ?uri schema:deathDate ?deathDate .
-        FILTER(REGEX(STR(?deathDate), "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
     }
     # The death place is a Wikidata URI, stated as a string. It becomes the IRI that the Network of
     # Terms resolves Wikidata terms by; a string that names no entity, such as

@@ -69,18 +69,16 @@ WHERE {
         }
         # What the biographies state about the person, in Schema.org and NIOD’s own vocabulary.
         # Values are trimmed of the whitespace the source leaves around them; REPLACE keeps their
-        # language tag. Dates that are not plain ISO 8601 dates are left out rather than passed on
-        # as EDTF.
+        # language tag. Dates are read as published; the query package leaves
+        # out what it cannot read.
         UNION { ?uri a ?type . VALUES ?type { schema:Person } }
         UNION { ?uri schema:givenName ?givenName_raw . BIND(REPLACE(?givenName_raw, "^\\s+|\\s+$", "") AS ?givenName) }
         UNION { ?uri schema:familyName ?familyName_raw . BIND(REPLACE(?familyName_raw, "^\\s+|\\s+$", "") AS ?familyName) }
         UNION {
             ?uri schema:birthDate ?birthDate .
-            FILTER(REGEX(STR(?birthDate), "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
         }
         UNION {
             ?uri schema:deathDate ?deathDate .
-            FILTER(REGEX(STR(?deathDate), "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
         }
         # The places are names only. ‘Onbekend’ is the source saying it does not know, not a place.
         UNION {
