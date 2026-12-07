@@ -22,7 +22,11 @@ CONSTRUCT {
         skos:narrower ?narrower_uri ;
         skos:related ?related_uri ;
         skos:inScheme ?datasetUri ;
-        skos:exactMatch ?exactMatch_uri .
+        skos:exactMatch ?exactMatch_uri ;
+        schema:description ?person_description ;
+        schema:birthDate ?birthDate ;
+        schema:deathDate ?deathDate ;
+        schema:hasOccupation ?occupation .
     ?broader_uri skos:prefLabel ?broader_prefLabel .
     ?narrower_uri skos:prefLabel ?narrower_prefLabel .
     ?related_uri skos:prefLabel ?related_prefLabel .
@@ -35,6 +39,15 @@ CONSTRUCT {
     ?address a schema:PostalAddress ;
         schema:addressLocality ?address_locality ;
         schema:addressCountry ?address_country .
+    ?uri schema:hasOccupation ?occupationRole .
+    ?occupationRole a schema:Role ;
+        schema:roleName ?occupation_roleName ;
+        schema:startDate ?occupation_startDate ;
+        schema:endDate ?occupation_endDate .
+    ?uri ?relation ?relationRole .
+    ?relationRole a schema:Role ;
+        ?relation ?relative .
+    ?relative schema:name ?relative_name .
 }
 WHERE {
     # For example:
@@ -93,6 +106,22 @@ WHERE {
         UNION { ?uri schema:description ?schema_description }
         UNION { ?uri schema:givenName ?schema_givenName }
         UNION { ?uri schema:familyName ?schema_familyName }
+        # Dates that are not plain ISO 8601 dates, such as `ca. 1399`, `1868/69` or `19XX`, are
+        # left out rather than passed on as EDTF. The occupation is a role the source only names.
+        # Left out too: the nationality, which is a country code rather than a name, and the
+        # spouse, which is a sentence about one rather than a person the source identifies.
+        UNION {
+            ?uri schema:birthDate ?birthDate .
+            FILTER(REGEX(STR(?birthDate), "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
+        }
+        UNION {
+            ?uri schema:deathDate ?deathDate .
+            FILTER(REGEX(STR(?deathDate), "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
+        }
+        UNION { ?uri schema:hasOccupation ?occupation . FILTER(isLiteral(?occupation)) }
+        # A person’s description, which the scopeNote above also carries; an organization’s stays
+        # in the scopeNote alone, as its search query returns it.
+        UNION { ?uri a schema:Person ; schema:description ?person_description }
         UNION {
             ?uri ?matchPredicate ?exactMatch_uri .
             VALUES ?matchPredicate { owl:sameAs schema:sameAs }
@@ -121,6 +150,30 @@ WHERE {
 
         # For STCN
         UNION { ?uri schema:location/schema:address/schema:addressLocality ?scopeNote }
+        # A printer’s occupations and family relations are schema:Role nodes, which are read as
+        # they are: the role’s period, and the relation repeated on the role to reach the relative.
+        # A period that is not a plain year, such as `Occupation Timespan`, is left out.
+        UNION {
+            ?uri schema:hasOccupation ?occupationRole .
+            ?occupationRole a schema:Role .
+            OPTIONAL { ?occupationRole schema:roleName ?occupation_roleName }
+            OPTIONAL {
+                ?occupationRole schema:startDate ?occupation_startDate .
+                FILTER(REGEX(STR(?occupation_startDate), "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
+            }
+            OPTIONAL {
+                ?occupationRole schema:endDate ?occupation_endDate .
+                FILTER(REGEX(STR(?occupation_endDate), "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
+            }
+        }
+        UNION {
+            ?uri ?relation ?relationRole .
+            VALUES ?relation { schema:parent schema:children schema:spouse schema:sibling }
+            ?relationRole a schema:Role ;
+                ?relation ?relative .
+            FILTER(isIRI(?relative))
+            OPTIONAL { ?relative schema:name ?relative_name }
+        }
     }
 }
 LIMIT 10000

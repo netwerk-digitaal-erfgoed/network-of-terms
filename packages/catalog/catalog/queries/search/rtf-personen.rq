@@ -1,23 +1,94 @@
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX schema: <https://schema.org/>
 PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
 
 CONSTRUCT {
-    ?uri a skos:Concept ;
+    ?uri a skos:Concept, ?type ;
         skos:prefLabel ?prefLabel ;
         skos:altLabel ?altLabel ;
         skos:scopeNote ?scopeNote ;
-        skos:exactMatch ?exactMatch_uri .
+        skos:exactMatch ?exactMatch_uri ;
+        rdfs:seeAlso ?seeAlso ;
+        schema:givenName ?givenName ;
+        schema:familyName ?familyName ;
+        schema:birthDate ?birthDate ;
+        schema:deathDate ?deathDate ;
+        schema:birthPlace ?birthPlace ;
+        schema:deathPlace ?deathPlace ;
+        schema:hasOccupation ?occupation ;
+        schema:gender ?gender ;
+        schema:description ?description .
 }
 WHERE {
-    GRAPH <https://fryslan.regiotermen.nl/personen> {
-        SELECT * WHERE {
-            ?uri a skos:Concept ;
-                skos:prefLabel ?prefLabel ;
-                skos:altLabel ?altLabel .
+    {
+        # The endpoint returns at most 1000 triples and drops the rest without saying so. A person
+        # comes to some 15 triples: the 50 persons a search for ‘jan’ returns came to 766. A caller’s
+        # limit applies below 50; a higher one gets 50.
+        SELECT ?uri ?matchedNameLength WHERE {
+            {
+                # The shortest matching names are the closest matches.
+                SELECT ?uri (MIN(STRLEN(STR(?matchedName))) AS ?matchedNameLength) WHERE {
+                    VALUES ?labelProperty { skos:prefLabel skos:altLabel }
+                    GRAPH <https://fryslan.regiotermen.nl/personen> {
+                        ?uri a skos:Concept ;
+                            ?labelProperty ?matchedName .
+                        FILTER EXISTS { ?uri skos:altLabel [] }
+                    }
+                    FILTER(CONTAINS(LCASE(?matchedName), LCASE(?query)))
+                }
+                GROUP BY ?uri
+                ORDER BY ?matchedNameLength ?uri
+                #LIMIT#
+            }
+        }
+        ORDER BY ?matchedNameLength ?uri
+        LIMIT 50
+    }
 
-            OPTIONAL { ?uri skos:scopeNote ?scopeNote }
-            OPTIONAL { ?uri skos:exactMatch ?exactMatch_uri }
-
-            FILTER(CONTAINS(LCASE(?prefLabel), LCASE(?query)) || CONTAINS(LCASE(?altLabel), LCASE(?query)))
+    # What the thesaurus states about the person is in a graph of its own. The group is not an
+    # OPTIONAL and its first branch matches every term, for the reasons the catalog README gives. A
+    # place or occupation is a GeoNames, Wikidata or AAT IRI, or a literal where the source only has a
+    # name. The IRIs stay unnamed: the source names them only in its staging graph. Dates that are
+    # not plain ISO 8601 dates, such as `850` or `1902-09-26T00:00+00:00`, are left out rather than
+    # passed on as EDTF.
+    {
+        {
+            GRAPH <https://fryslan.regiotermen.nl/personen> {
+                { ?uri skos:prefLabel ?prefLabel }
+                UNION { ?uri skos:altLabel ?altLabel }
+                UNION { ?uri skos:scopeNote ?scopeNote }
+                UNION { ?uri skos:exactMatch ?exactMatch_uri }
+            }
+        }
+        UNION {
+            GRAPH <https://fryslan.regiotermen.nl/personen/clean> {
+                { ?uri a ?type . VALUES ?type { schema:Person } }
+                UNION { ?uri schema:givenName ?givenName }
+                UNION { ?uri schema:familyName ?familyName }
+                UNION {
+                    ?uri schema:birthDate ?birthDate .
+                    FILTER(REGEX(STR(?birthDate), "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
+                }
+                UNION {
+                    ?uri schema:deathDate ?deathDate .
+                    FILTER(REGEX(STR(?deathDate), "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
+                }
+                UNION { ?uri schema:birthPlace ?birthPlace }
+                UNION { ?uri schema:deathPlace ?deathPlace }
+                UNION { ?uri schema:hasOccupation ?occupation }
+                # Stated as ‘mannelijk’ or ‘vrouwelijk’, in varying case, and constructed as the
+                # Schema.org IRIs, as the Network of Persons does. Any other gender stays as stated.
+                UNION {
+                    ?uri schema:gender ?statedGender .
+                    BIND(LCASE(STR(?statedGender)) AS ?genderName)
+                    BIND(IF(?genderName = "mannelijk", schema:Male, IF(?genderName = "vrouwelijk", schema:Female, ?statedGender)) AS ?gender)
+                }
+                # Biographies on Wikipedia and on the Tresoar website.
+                UNION { ?uri schema:mainEntityOfPage ?seeAlso . FILTER(isIRI(?seeAlso)) }
+                UNION { ?uri schema:description ?description }
+            }
         }
     }
 }
+# Closest matches first, where the endpoint keeps the order of a CONSTRUCT result.
+ORDER BY ?matchedNameLength ?uri

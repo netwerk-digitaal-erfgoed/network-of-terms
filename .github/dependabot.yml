@@ -27,3 +27,18 @@ updates:
         patterns:
           - '@vitest/*'
           - 'vitest'
+      # Every merge to master releases the Docker apps, so bundle the remaining
+      # updates into as few PRs as possible. Majors stay separate for review, and
+      # so do @lde/* packages, which are 0.x, so their minor bumps can break.
+      minor-and-patch:
+        patterns:
+          - '*'
+        exclude-patterns:
+          - '@lde/*'
+        update-types:
+          - 'minor'
+          - 'patch'
+      security:
+        applies-to: security-updates
+        patterns:
+          - '*'

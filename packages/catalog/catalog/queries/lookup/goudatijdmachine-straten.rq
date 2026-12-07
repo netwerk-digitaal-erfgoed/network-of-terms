@@ -4,6 +4,8 @@ PREFIX gtm: <https://www.goudatijdmachine.nl/def#>
 PREFIX hg: <http://rdf.histograph.io/>
 PREFIX omeka: <http://omeka.org/s/vocabs/o#>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX geo: <http://www.opengis.net/ont/geosparql#>
+PREFIX geof: <http://www.opengis.net/def/function/geosparql/>
 
 CONSTRUCT {
     ?uri a skos:Concept ;
@@ -14,6 +16,12 @@ CONSTRUCT {
         skos:exactMatch ?exactMatch_uri .
     ?related_uri skos:prefLabel ?related_prefLabel .
     ?exactMatch_uri skos:prefLabel ?exactMatch_prefLabel .
+    ?uri a sdo:Place ;
+        sdo:name ?prefLabel ;
+        sdo:geo ?geo .
+    ?geo a sdo:GeoCoordinates ;
+        sdo:latitude ?latitude ;
+        sdo:longitude ?longitude .
 } WHERE {
     # For example:
     # Vuilsteeg: <https://n2t.net/ark:/60537/bIwfWk>
@@ -67,5 +75,16 @@ CONSTRUCT {
     {
         ?uri rdfs:seeAlso ?exactMatch_uri .
         ?exactMatch_uri omeka:label ?exactMatch_prefLabel .
+    }
+    UNION
+    {
+        # A street is a line, and its centroid is the one point that stands for it, as for the
+        # street and its neighbourhood on a map. Most streets that disappeared have no geometry.
+        ?uri geo:hasGeometry/geo:asWKT ?wkt .
+        BIND(geof:centroid(?wkt) AS ?centroid)
+        BIND(geof:latitude(?centroid) AS ?latitude)
+        BIND(geof:longitude(?centroid) AS ?longitude)
+        # One IRI per term to hang the coordinates off, as the GeoNames query explains.
+        BIND(IRI(CONCAT(STR(?uri), "#geo")) AS ?geo)
     }
 }

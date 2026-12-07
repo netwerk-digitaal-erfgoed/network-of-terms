@@ -44,11 +44,11 @@
       "potentialAction": [
         {
           "@type": "SearchAction",
-          "query": "file://../queries/search/poolparty.rq"
+          "query": "file://../queries/search/wo2biografie.rq"
         },
         {
           "@type": "FindAction",
-          "query": "file://../queries/lookup/poolparty.rq"
+          "query": "file://../queries/lookup/wo2biografie.rq"
         },
         {
           "@type": "Action",

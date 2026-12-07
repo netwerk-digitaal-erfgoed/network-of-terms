@@ -123,6 +123,12 @@ Two things about that shape are easy to get wrong:
   carrying none of the properties matches no branch at all and drops out of the result. Repeat a pattern that is
   required outside the group, or that the search query’s subquery has already matched.
 
+Test a search query that gains such a group at the API’s default limit of 100, against the query before the change.
+Behind `search/muziekschatten-personen.rq`’s `#LIMIT#` subquery, Virtuoso answered the group with more terms than the
+limit allows (105 for 100), so that query reads the person’s dates, death place and nationality in `OPTIONAL`s of their
+own instead, which multiply little because a person rarely has more than one of each. Virtuoso also evaluates a `BIND`
+inside an `OPTIONAL` that matched nothing, so bind outside it, behind `IF(BOUND(…))`.
+
 Keep related single-valued properties together in one `OPTIONAL` instead. Where a `BIND` or `COALESCE` combines
 variables from several blocks – a preferred label built from `schema:familyName` and `schema:givenName`, say – they have
 to stay in one block, because a `UNION` would leave one side unbound; `lookup/muziekschatten-personen.rq` and four
@@ -211,7 +217,11 @@ state. The person’s full names are not part of that: they stay on `skos:prefLa
   `BIND(IF(CONTAINS(STR(?date), "/"), STRDT(STR(?date), edtf:EDTF), ?date) AS ?dateEdtf)`. Do not
   normalise a source’s own notation – `ca. 1548`, `16XX`, `1710/11` – inside the query without a
   tested mapping to EDTF; until there is one, leave the property out rather than construct a
-  value that is not EDTF.
+  value that is not EDTF. Where a source mixes plain dates with its own notation, keep the
+  plain ones only:
+  `FILTER(REGEX(STR(?date), "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))`.
+  Wikidata states every date as a full timestamp, with its precision apart; its queries cut
+  the timestamp to the year, month or day it is precise to, and leave out anything coarser.
 - A place or nationality is an **entity** the source mentions. Construct the source’s own **URI**
   where it has one, and name it with `schema:name` or `skos:prefLabel` as for
   `schema:additionalType` above. Where the source only has a name, construct the literal as the
@@ -223,7 +233,10 @@ state. The person’s full names are not part of that: they stay on `skos:prefLa
   literals as entities of their own otherwise.
 - A gender is an entity too. Construct the source’s own value: `schema:Male` and `schema:Female`
   in either Schema.org namespace come out of the API as `https://schema.org/Male` and
-  `https://schema.org/Female`, and any other URI or literal as the source states it.
+  `https://schema.org/Female`, and any other URI or literal as the source states it. Where a
+  source spells out those two as words, as Regiotermen Fryslân (`mannelijk`), The House of
+  Legacies (`Man`) and WO2-biografieën (`Man`, `male`) do, the query constructs the Schema.org
+  URIs instead.
 - A family member is a **person the source identifies**: construct the relative’s URI and name it
   with `schema:name` or `skos:prefLabel`. A literal is not read as a relative, since what sources
   state there is a sentence about one – the NTA’s `vanaf 1607, echtgenoot van: …` – rather than a
@@ -235,7 +248,8 @@ state. The person’s full names are not part of that: they stay on `skos:prefLa
   reconstructions. Construct the latter, which links persons rather than mentions.
 - An occupation is read as Schema.org’s **`Role`**, so a source has three ways to state one. A URI
   is an occupation the source identifies, named as above; a literal is a role the source only
-  names (`roleName`); and a `schema:Role` node carries the period, with `schema:hasOccupation`
+  names (`roleName`), which is also where a `schema:jobTitle` goes, as HOL and WO2-biografieën
+  state one; and a `schema:Role` node carries the period, with `schema:hasOccupation`
   repeated on it to reach the occupation, or `schema:roleName` where there is none:
 
   ```sparql

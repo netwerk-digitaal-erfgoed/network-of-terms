@@ -1,3 +1,5 @@
+PREFIX ied: <https://data.indischherinneringscentrum.nl/schema/>
+PREFIX schema: <https://schema.org/>
 PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
 
 CONSTRUCT {
@@ -11,6 +13,16 @@ CONSTRUCT {
         skos:exactMatch ?exactMatch_uri .
     ?broader_uri skos:prefLabel ?broader_prefLabel .
     ?narrower_uri skos:prefLabel ?narrower_prefLabel .
+    ?uri a ?type ;
+        schema:name ?name ;
+        schema:geo ?geo ;
+        schema:foundingDate ?foundingDate ;
+        schema:dissolutionDate ?dissolutionDate ;
+        schema:location ?location .
+    ?geo a schema:GeoCoordinates ;
+        schema:latitude ?latitude ;
+        schema:longitude ?longitude .
+    ?location skos:prefLabel ?location_prefLabel .
 }
 WHERE {
     # For example:
@@ -57,6 +69,53 @@ WHERE {
         }
         UNION {
             ?uri skos:exactMatch ?exactMatch_uri . # Has no labels.
+        }
+        # What IED states about the places and organizations its terms denote, in its own schema.
+        UNION { ?uri a ied:Place . BIND(schema:Place AS ?type) }
+        UNION { ?uri a ied:Organization . BIND(schema:Organization AS ?type) }
+        # A place’s name without the qualifier that tells homonyms apart, by kind or by location:
+        # ‘Middelburg (handelspost)’, ‘Groningen (provincie)’, ‘Casa Cara (Amsterdam)’.
+        UNION {
+            ?uri a ied:Place ; skos:prefLabel ?placeLabel .
+            FILTER(LANG(?placeLabel) = "nl")
+            BIND(REPLACE(?placeLabel, "( \\([^()]*\\))+$", "") AS ?name)
+        }
+        # Both coordinates are read together, so they always come from the same place. Two places
+        # have them out of range, one with the two swapped, and those are left out.
+        UNION {
+            ?uri a ied:Place ; ied:latitude ?latitude ; ied:longitude ?longitude .
+            FILTER(ABS(?latitude) <= 90 && ABS(?longitude) <= 180)
+            # One IRI per term to hang the coordinates off, as the GeoNames query explains.
+            BIND(IRI(CONCAT(STR(?uri), "#geo")) AS ?geo)
+        }
+        # An organization’s dates are stated as a date or, where only the year is known, as a year.
+        # A few state both for the same founding, so the year counts only where there is no date.
+        UNION {
+            { ?uri a ied:Organization ; ied:foundingDate ?founding }
+            UNION {
+                ?uri a ied:Organization ; ied:foundingYear ?founding .
+                FILTER NOT EXISTS { ?uri ied:foundingDate [] }
+            }
+            BIND(STR(?founding) AS ?foundingDate)
+            FILTER(REGEX(?foundingDate, "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
+        }
+        UNION {
+            { ?uri a ied:Organization ; ied:dissolutionDate ?dissolution }
+            UNION {
+                ?uri a ied:Organization ; ied:dissolutionYear ?dissolution .
+                FILTER NOT EXISTS { ?uri ied:dissolutionDate [] }
+            }
+            BIND(STR(?dissolution) AS ?dissolutionDate)
+            FILTER(REGEX(?dissolutionDate, "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
+        }
+        # Where an organization is or was: a place term in this thesaurus.
+        UNION {
+            ?uri a ied:Organization ; ied:location ?location .
+            FILTER(isIRI(?location))
+            OPTIONAL {
+                ?location skos:prefLabel ?location_prefLabel .
+                FILTER(LANG(?location_prefLabel) = "nl")
+            }
         }
     }
 }

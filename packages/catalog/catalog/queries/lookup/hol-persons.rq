@@ -1,12 +1,18 @@
 PREFIX owl: <http://www.w3.org/2002/07/owl#>
+PREFIX schema: <https://schema.org/>
 PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
 
 CONSTRUCT {
-    ?uri a skos:Concept ;
+    ?uri a skos:Concept, ?type ;
         skos:prefLabel ?prefLabel ;
         skos:altLabel ?altLabel ;
         skos:scopeNote ?scopeNote ;
         skos:exactMatch ?exactMatch_uri ;
+        schema:birthDate ?birthDate ;
+        schema:deathDate ?deathDate ;
+        schema:hasOccupation ?jobTitle ;
+        schema:gender ?gender ;
+        schema:description ?description ;
         skos:inScheme ?datasetUri .
 }
 WHERE {
@@ -23,6 +29,26 @@ WHERE {
         UNION { ?uri skos:altLabel ?altLabel }
         UNION { ?uri skos:scopeNote ?scopeNote }
         UNION { ?uri owl:sameAs ?exactMatch_uri } # Has no labels.
+        UNION { ?uri a ?type . VALUES ?type { schema:Person } }
+        # Dates that are not plain ISO 8601 dates are left out rather than passed on as EDTF.
+        UNION {
+            ?uri schema:birthDate ?birthDate .
+            FILTER(REGEX(STR(?birthDate), "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
+        }
+        UNION {
+            ?uri schema:deathDate ?deathDate .
+            FILTER(REGEX(STR(?deathDate), "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
+        }
+        # A job title is a role the source only names.
+        UNION { ?uri schema:jobTitle ?jobTitle }
+        # Stated as ‘Man’ or ‘Vrouw’ and constructed as the Schema.org IRIs. Any other gender,
+        # such as ‘Non-binair’, stays as stated.
+        UNION {
+            ?uri schema:gender ?statedGender .
+            BIND(LCASE(STR(?statedGender)) AS ?genderName)
+            BIND(IF(?genderName = "man", schema:Male, IF(?genderName = "vrouw", schema:Female, ?statedGender)) AS ?gender)
+        }
+        UNION { ?uri schema:description ?description }
     }
 }
 LIMIT 10000

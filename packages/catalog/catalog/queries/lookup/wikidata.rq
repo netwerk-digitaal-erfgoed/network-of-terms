@@ -1,12 +1,40 @@
+PREFIX p: <http://www.wikidata.org/prop/>
+PREFIX psv: <http://www.wikidata.org/prop/statement/value/>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX schema: <http://schema.org/>
 PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX wikibase: <http://wikiba.se/ontology#>
 
 CONSTRUCT {
     ?uri a skos:Concept ;
         skos:prefLabel ?prefLabel ;
         skos:altLabel ?altLabel ;
         skos:scopeNote ?description .
+    ?uri a ?type ;
+        schema:birthDate ?birthDate ;
+        schema:deathDate ?deathDate ;
+        schema:givenName ?givenName ;
+        schema:familyName ?familyName ;
+        schema:birthPlace ?birthPlace ;
+        schema:deathPlace ?deathPlace ;
+        schema:hasOccupation ?occupation ;
+        schema:nationality ?nationality ;
+        schema:gender ?gender ;
+        schema:parent ?parent ;
+        schema:children ?child ;
+        schema:spouse ?spouse ;
+        schema:sibling ?sibling .
+    ?birthPlace schema:name ?birthPlace_name .
+    ?deathPlace schema:name ?deathPlace_name .
+    ?occupation schema:name ?occupation_name .
+    ?nationality schema:name ?nationality_name .
+    ?gender schema:name ?gender_name .
+    ?parent schema:name ?parent_name .
+    ?child schema:name ?child_name .
+    ?spouse schema:name ?spouse_name .
+    ?sibling schema:name ?sibling_name .
 }
 WHERE {
     # For example:
@@ -16,14 +44,20 @@ WHERE {
     # Street: <http://www.wikidata.org/entity/Q19573969>
     VALUES ?uri { ?uris }
 
-    # ‘mul’ is Wikidata’s ‘default for all languages’ label.
-    ?uri rdfs:label ?prefLabel .
-    FILTER(LANG(?prefLabel) IN ("nl", "en", "mul"))
+    # ‘mul’ is Wikidata’s ‘default for all languages’ label. A FILTER EXISTS rather than a pattern,
+    # which would multiply every row of the group below by the number of labels.
+    FILTER EXISTS {
+        ?uri rdfs:label ?anyLabel .
+        FILTER(LANG(?anyLabel) IN ("nl", "en", "mul"))
+    }
 
     # One UNION branch per independently multi-valued property, and not an OPTIONAL group:
     # see “One UNION branch per multi-valued property” in the catalog README.
     {
-        { ?uri rdfs:label ?prefLabel }
+        {
+            ?uri rdfs:label ?prefLabel .
+            FILTER(LANG(?prefLabel) IN ("nl", "en", "mul"))
+        }
         UNION {
             ?uri skos:altLabel ?altLabel .
             FILTER(LANG(?altLabel) IN ("nl", "en", "mul"))
@@ -31,6 +65,118 @@ WHERE {
         UNION {
             ?uri schema:description ?description .
             FILTER(LANG(?description) = "nl" || LANG(?description) = "en")
+        }
+        # A human (Q5) is a person, with Wikidata’s statements about them in Schema.org. Only the
+        # best-ranked statements count, as in wdt:, but a date is read with its precision: Wikidata
+        # stores a year as 1 January of it, so the timestamp is cut to the year, month or day it is
+        # precise to. A date less precise than a year, or before year 1, whose numbering Wikidata
+        # leaves ambiguous, is left out. Wikidata states its timestamps in the Gregorian calendar.
+        UNION { ?uri wdt:P31 wd:Q5 . BIND(schema:Person AS ?type) }
+        UNION {
+            ?uri wdt:P31 wd:Q5 ; p:P569 ?birthDate_statement .
+            ?birthDate_statement a wikibase:BestRank ;
+                psv:P569 ?birthDate_value .
+            ?birthDate_value wikibase:timeValue ?birthDate_time ;
+                wikibase:timePrecision ?birthDate_precision .
+            FILTER(?birthDate_precision >= 9 && !STRSTARTS(STR(?birthDate_time), "-") && !STRSTARTS(STR(?birthDate_time), "0000"))
+            BIND(SUBSTR(STR(?birthDate_time), 1, IF(?birthDate_precision = 9, 4, IF(?birthDate_precision = 10, 7, 10))) AS ?birthDate)
+        }
+        UNION {
+            ?uri wdt:P31 wd:Q5 ; p:P570 ?deathDate_statement .
+            ?deathDate_statement a wikibase:BestRank ;
+                psv:P570 ?deathDate_value .
+            ?deathDate_value wikibase:timeValue ?deathDate_time ;
+                wikibase:timePrecision ?deathDate_precision .
+            FILTER(?deathDate_precision >= 9 && !STRSTARTS(STR(?deathDate_time), "-") && !STRSTARTS(STR(?deathDate_time), "0000"))
+            BIND(SUBSTR(STR(?deathDate_time), 1, IF(?deathDate_precision = 9, 4, IF(?deathDate_precision = 10, 7, 10))) AS ?deathDate)
+        }
+        # Given and family names are items; their labels are the names. The ‘mul’ label where an item
+        # has one, valid in every language, so that a name comes back once in each: the API chooses
+        # a language over all of a person’s names, and Johann (Q11122389) has no Dutch label.
+        UNION {
+            ?uri wdt:P31 wd:Q5 ; wdt:P735 ?givenName_item .
+            ?givenName_item rdfs:label ?givenName .
+            FILTER(
+                LANG(?givenName) = "mul"
+                || LANG(?givenName) IN ("nl", "en") && NOT EXISTS {
+                    ?givenName_item rdfs:label ?givenName_mul . FILTER(LANG(?givenName_mul) = "mul")
+                }
+            )
+        }
+        UNION {
+            ?uri wdt:P31 wd:Q5 ; wdt:P734 ?familyName_item .
+            ?familyName_item rdfs:label ?familyName .
+            FILTER(
+                LANG(?familyName) = "mul"
+                || LANG(?familyName) IN ("nl", "en") && NOT EXISTS {
+                    ?familyName_item rdfs:label ?familyName_mul . FILTER(LANG(?familyName_mul) = "mul")
+                }
+            )
+        }
+        UNION {
+            ?uri wdt:P31 wd:Q5 ; wdt:P19 ?birthPlace .
+            OPTIONAL {
+                ?birthPlace rdfs:label ?birthPlace_name .
+                FILTER(LANG(?birthPlace_name) IN ("nl", "en", "mul"))
+            }
+        }
+        UNION {
+            ?uri wdt:P31 wd:Q5 ; wdt:P20 ?deathPlace .
+            OPTIONAL {
+                ?deathPlace rdfs:label ?deathPlace_name .
+                FILTER(LANG(?deathPlace_name) IN ("nl", "en", "mul"))
+            }
+        }
+        UNION {
+            ?uri wdt:P31 wd:Q5 ; wdt:P106 ?occupation .
+            OPTIONAL {
+                ?occupation rdfs:label ?occupation_name .
+                FILTER(LANG(?occupation_name) IN ("nl", "en", "mul"))
+            }
+        }
+        # Country of citizenship.
+        UNION {
+            ?uri wdt:P31 wd:Q5 ; wdt:P27 ?nationality .
+            OPTIONAL {
+                ?nationality rdfs:label ?nationality_name .
+                FILTER(LANG(?nationality_name) IN ("nl", "en", "mul"))
+            }
+        }
+        UNION {
+            ?uri wdt:P31 wd:Q5 ; wdt:P21 ?gender .
+            OPTIONAL {
+                ?gender rdfs:label ?gender_name .
+                FILTER(LANG(?gender_name) IN ("nl", "en", "mul"))
+            }
+        }
+        # Father and mother.
+        UNION {
+            ?uri wdt:P31 wd:Q5 ; wdt:P22|wdt:P25 ?parent .
+            OPTIONAL {
+                ?parent rdfs:label ?parent_name .
+                FILTER(LANG(?parent_name) IN ("nl", "en", "mul"))
+            }
+        }
+        UNION {
+            ?uri wdt:P31 wd:Q5 ; wdt:P40 ?child .
+            OPTIONAL {
+                ?child rdfs:label ?child_name .
+                FILTER(LANG(?child_name) IN ("nl", "en", "mul"))
+            }
+        }
+        UNION {
+            ?uri wdt:P31 wd:Q5 ; wdt:P26 ?spouse .
+            OPTIONAL {
+                ?spouse rdfs:label ?spouse_name .
+                FILTER(LANG(?spouse_name) IN ("nl", "en", "mul"))
+            }
+        }
+        UNION {
+            ?uri wdt:P31 wd:Q5 ; wdt:P3373 ?sibling .
+            OPTIONAL {
+                ?sibling rdfs:label ?sibling_name .
+                FILTER(LANG(?sibling_name) IN ("nl", "en", "mul"))
+            }
         }
     }
 }

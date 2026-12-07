@@ -1,6 +1,6 @@
 {
   "name": "@netwerk-digitaal-erfgoed/network-of-terms-catalog",
-  "version": "11.5.1",
+  "version": "11.8.0",
   "description": "Catalog of Network of Terms datasets",
   "keywords": [
     "nde"
@@ -38,19 +38,19 @@
     "@netwerk-digitaal-erfgoed/network-of-terms-query": "*",
     "@rdfjs/types": "2.0.1",
     "globby": "16.2.4",
-    "ldkit": "2.10.1",
+    "ldkit": "2.10.2",
     "rdf-parse": "5.0.0",
-    "rdf-stores": "2.8.0",
-    "tslib": "2.8.1"
+    "rdf-stores": "2.10.3",
+    "tslib": "2.9.1"
   },
   "devDependencies": {
     "@comunica/types": "5.4.0",
-    "@types/n3": "1.26.1",
+    "@types/n3": "1.26.6",
     "@types/rdf-ext": "2.5.2",
     "@types/sparqljs": "^3.1.12",
     "jsonld-streaming-parser": "5.0.2",
     "rdf-ext": "2.6.0",
-    "rdf-validate-shacl": "0.6.5",
+    "rdf-validate-shacl": "0.7.0",
     "sparqljs": "^3.7.4"
   },
   "nx": {

@@ -16,20 +16,20 @@
   "author": "Netwerk Digitaal Erfgoed",
   "type": "module",
   "dependencies": {
-    "@fastify/cors": "11.3.1",
-    "@lde/dataset": "0.8.0",
-    "@lde/distribution-monitor": "0.3.2",
+    "@fastify/cors": "11.4.3",
+    "@lde/dataset": "0.10.1",
+    "@lde/distribution-monitor": "0.8.1",
     "@netwerk-digitaal-erfgoed/network-of-terms-catalog": "*",
     "@netwerk-digitaal-erfgoed/network-of-terms-query": "*",
     "@rdfjs/types": "2.0.1",
-    "env-schema": "8.0.1",
-    "fastify": "5.12.7",
+    "env-schema": "8.0.2",
+    "fastify": "5.12.8",
     "n3": "2.13.12",
     "pino": "10.4.0",
     "rdf-serialize": "5.1.0"
   },
   "devDependencies": {
-    "nock": "15.0.5"
+    "nock": "15.0.7"
   },
   "engines": {
     "node": ">=16.15.0"

@@ -12,7 +12,11 @@ CONSTRUCT {
         skos:altLabel ?schema_name ;
         skos:altLabel ?schema_alternateName ;
         skos:scopeNote ?schema_description ;
-        skos:exactMatch ?exactMatch_uri .
+        skos:exactMatch ?exactMatch_uri ;
+        schema:description ?schema_description ;
+        schema:birthDate ?birthDate ;
+        schema:deathDate ?deathDate ;
+        schema:hasOccupation ?occupation .
     ?exactMatch_uri skos:prefLabel ?exactMatch_prefLabel .
 }
 WHERE {
@@ -36,6 +40,19 @@ WHERE {
         UNION { ?uri schema:description ?schema_description }
         UNION { ?uri schema:givenName ?schema_givenName }
         UNION { ?uri schema:familyName ?schema_familyName }
+        # Dates that are not plain ISO 8601 dates, such as `ca. 1399`, `1868/69` or `19XX`, are
+        # left out rather than passed on as EDTF. The occupation is a role the source only names.
+        # Left out too: the nationality, which is a country code rather than a name, and the
+        # spouse, which is a sentence about one rather than a person the source identifies.
+        UNION {
+            ?uri schema:birthDate ?birthDate .
+            FILTER(REGEX(STR(?birthDate), "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
+        }
+        UNION {
+            ?uri schema:deathDate ?deathDate .
+            FILTER(REGEX(STR(?deathDate), "^-?[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"))
+        }
+        UNION { ?uri schema:hasOccupation ?occupation . FILTER(isLiteral(?occupation)) }
         UNION {
             ?uri ?matchPredicate ?exactMatch_uri .
             VALUES ?matchPredicate { owl:sameAs schema:sameAs }
