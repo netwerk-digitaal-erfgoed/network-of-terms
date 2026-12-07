@@ -213,7 +213,7 @@ state. The person’s full names are not part of that: they stay on `skos:prefLa
 - **Construct dates as the source states them**; the query package turns each into an
   [EDTF](https://www.loc.gov/standards/datetime/) string with
   [`@lde/date-normalization`](https://www.npmjs.com/package/@lde/date-normalization). A valid
-  ISO 8601 or EDTF date passes as it is, a catalogue notation such as `ca. 1548`, `16XX` or
+  ISO 8601 or EDTF date passes as it is, without a time of day or time zone, a catalogue notation such as `ca. 1548`, `16XX` or
   `1710/11` is repaired (`1548~`, `16XX`, `1710/1711`), and a value it cannot read without
   guessing, such as `voor 1721`, is left out. So do not filter or rewrite dates in the query.
   Wikidata states every date as a full timestamp, with its precision apart; its queries cut

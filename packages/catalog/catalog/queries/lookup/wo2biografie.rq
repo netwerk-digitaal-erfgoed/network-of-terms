@@ -69,8 +69,8 @@ WHERE {
         }
         # What the biographies state about the person, in Schema.org and NIOD’s own vocabulary.
         # Values are trimmed of the whitespace the source leaves around them; REPLACE keeps their
-        # language tag. Dates are read as published; the query package leaves
-        # out what it cannot read.
+        # language tag. Dates are read as published; the query package leaves out what it cannot
+        # read.
         UNION { ?uri a ?type . VALUES ?type { schema:Person } }
         UNION { ?uri schema:givenName ?givenName_raw . BIND(REPLACE(?givenName_raw, "^\\s+|\\s+$", "") AS ?givenName) }
         UNION { ?uri schema:familyName ?familyName_raw . BIND(REPLACE(?familyName_raw, "^\\s+|\\s+$", "") AS ?familyName) }

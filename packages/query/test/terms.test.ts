@@ -1081,6 +1081,33 @@ describe('TermsTransformer', () => {
       ]);
     });
 
+    it('repairs event dates and sorts them in time', () => {
+      const event = (id: string, startDate: RDF.Quad_Object) => [
+        dataFactory.quad(ceramique, schema('event'), dataFactory.blankNode(id)),
+        dataFactory.quad(
+          dataFactory.blankNode(id),
+          schema('startDate'),
+          startDate,
+        ),
+      ];
+      const [term] = transform(
+        organization(
+          ...event('notation', dataFactory.literal('ca. 1650')),
+          ...event('century', dataFactory.literal('17e eeuw')),
+          ...event('recent-bce', dataFactory.literal('101 v. Chr.')),
+          ...event('early-bce', dataFactory.literal('361 v. Chr.')),
+          ...event('open', dataFactory.literal('../1600')),
+          // Neither is a date, so the events state nothing and are left out.
+          ...event('unreadable', dataFactory.literal('Occupation Timespan')),
+          ...event('iri', dataFactory.namedNode('https://example.com/1650')),
+        ),
+      );
+
+      expect(term.organization?.events.map((event) => event.startDate)).toEqual(
+        ['../1600', '-0360', '-0100', '16XX', '1650~'],
+      );
+    });
+
     it('does not return a location or an event as a term of its own', () => {
       const event = dataFactory.namedNode(
         'https://example.com/ceramique#event',

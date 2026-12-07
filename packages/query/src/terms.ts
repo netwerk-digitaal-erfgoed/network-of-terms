@@ -679,9 +679,8 @@ const sameLocation = (
         other.names.some((otherName) => otherName.equals(name)),
       );
 
-// An event without a start date sorts last, since nothing says when it began. EDTF dates of the
-// same precision sort as strings, compared by code point so the order does not depend on the
-// runtime’s collation.
+// An event without a start date sorts last, since nothing says when it began. Events that began at
+// the same time keep the order the source states them in.
 const byStartDate = (event: OrganizationEvent, other: OrganizationEvent) => {
   if (event.startDate === undefined || other.startDate === undefined) {
     return (
@@ -689,11 +688,22 @@ const byStartDate = (event: OrganizationEvent, other: OrganizationEvent) => {
       Number(other.startDate === undefined)
     );
   }
-  return event.startDate < other.startDate
-    ? -1
-    : event.startDate > other.startDate
-      ? 1
-      : 0;
+  return chronologicalKey(event.startDate) - chronologicalKey(other.startDate);
+};
+
+// An EDTF date as a number that sorts in time, which its text does not before the common era
+// (`-0360` before `-0100`) or with unspecified digits (`16XX` before `1650`): the start of an
+// interval, without its qualifier, with unspecified digits at their lowest. An open start comes
+// first.
+const chronologicalKey = (date: string) => {
+  const start = /^(-?\d+)(?:-(\d{2}))?(?:-(\d{2}))?/.exec(
+    date.split('/')[0].replaceAll('X', '0'),
+  );
+  if (start === null) {
+    return Number.MIN_SAFE_INTEGER;
+  }
+  const [, year, month = '00', day = '00'] = start;
+  return Number(year) * 10_000 + Number(month) * 100 + Number(day);
 };
 
 // Sources are not validated, so a value may be empty or blank; that is no value.
