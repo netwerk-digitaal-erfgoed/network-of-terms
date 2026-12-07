@@ -1,5 +1,6 @@
 import type RDF from '@rdfjs/types';
 import { DataFactory } from 'rdf-data-factory';
+import { alphabetically, byIri, firstLabel } from './sort.js';
 
 export class Term {
   constructor(
@@ -744,8 +745,6 @@ const firstOfEachIri = (entity: Entity, index: number, entities: Entity[]) =>
   entity.iri === undefined ||
   entities.findIndex((other) => other.iri?.equals(entity.iri!)) === index;
 
-const alphabeticallyByPrefLabel = (a: RelatedTerm, b: RelatedTerm) => {
-  const prefLabelA = a.prefLabels[0]?.value ?? '';
-  const prefLabelB = b.prefLabels[0]?.value ?? '';
-  return prefLabelA.localeCompare(prefLabelB);
-};
+const alphabeticallyByPrefLabel = (left: RelatedTerm, right: RelatedTerm) =>
+  alphabetically(firstLabel(left.prefLabels), firstLabel(right.prefLabels)) ||
+  byIri(left.id, right.id);

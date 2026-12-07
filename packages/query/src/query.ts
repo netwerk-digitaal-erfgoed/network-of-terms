@@ -11,6 +11,7 @@ import { SparqlEndpointFetcher } from 'fetch-sparql-endpoint';
 import { DataFactory } from 'rdf-data-factory';
 import { sourceQueriesHistogram } from './instrumentation.js';
 import { config } from './config.js';
+import { alphabetically, byIri, firstLabel } from './sort.js';
 
 export type TermsResult = Terms | TimeoutError | ServerError;
 
@@ -313,9 +314,7 @@ export class QueryTermsService {
           quadStream.on('end', () => {
             // Settle, so an error the response stream emits after this is ignored.
             abortController.abort();
-            const terms = termsTransformer
-              .asArray()
-              .sort(byScoreThenAlphabetically);
+            const terms = byScoreThenAlphabetically(termsTransformer.asArray());
             this.logger.info(
               `Found ${terms.length} terms matching "${query}" in "${
                 distribution.endpoint
@@ -336,25 +335,24 @@ export class QueryTermsService {
   }
 }
 
-const byScoreThenAlphabetically = (a: Term, b: Term) => {
-  const scoreA = parseFloat(a.score?.value ?? '0');
-  const scoreB = parseFloat(b.score?.value ?? '0');
-  if (scoreA === scoreB) {
-    return alphabeticallyByLabels(a, b);
-  } else {
-    return scoreA < scoreB ? 1 : -1;
-  }
-};
-
-const alphabeticallyByLabels = (a: Term, b: Term) => {
-  const prefLabelA = a.prefLabels[0]?.value ?? '';
-  const altLabelA = a.altLabels[0]?.value ?? '';
-  const sortLabelA = prefLabelA + altLabelA;
-  const prefLabelB = b.prefLabels[0]?.value ?? '';
-  const altLabelB = b.altLabels[0]?.value ?? '';
-  const sortLabelB = prefLabelB + altLabelB;
-  return sortLabelA.localeCompare(sortLabelB);
-};
+// A source returns a term’s labels in no fixed order, so terms of equal score sort by their
+// alphabetically first labels and then by IRI, to order them the same whatever order they arrive
+// in. Each term’s sort key is computed once, as a source may state many labels per term.
+const byScoreThenAlphabetically = (terms: Term[]) =>
+  terms
+    .map((term) => ({
+      term,
+      // A score that is no number is no score.
+      score: parseFloat(term.score?.value ?? '0') || 0,
+      label: firstLabel(term.prefLabels) + firstLabel(term.altLabels),
+    }))
+    .sort(
+      (left, right) =>
+        right.score - left.score ||
+        alphabetically(left.label, right.label) ||
+        byIri(left.term.id, right.term.id),
+    )
+    .map(({ term }) => term);
 
 const dataFactory = new DataFactory();
 

@@ -12,6 +12,7 @@ import {
   Terms,
   TimeoutError,
 } from '../src/index.js';
+import type * as RDF from '@rdfjs/types';
 import { SparqlEndpointFetcher } from 'fetch-sparql-endpoint';
 import { DataFactory } from 'rdf-data-factory';
 import { Readable } from 'node:stream';
@@ -179,6 +180,63 @@ describe('Query against an endpoint', () => {
     stubEndpoint(async () => new Response('', { status: 200 }));
     const response = await search(undefined as unknown as number);
     expect(response.result).toBeInstanceOf(Terms);
+  });
+
+  it('orders terms the same whatever order the source returns their labels in', async () => {
+    const { dataset, distribution } = createTestDataset(
+      'CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }',
+    );
+    const skos = 'http://www.w3.org/2004/02/skos/core#';
+    const factory = new DataFactory();
+    const label = (
+      subject: string,
+      predicate: string,
+      value: string,
+      language: string,
+    ) =>
+      factory.quad(
+        factory.namedNode(`https://example.com/${subject}`),
+        factory.namedNode(`${skos}${predicate}`),
+        factory.literal(value, language),
+      );
+    const quads = ['a', 'b', 'c', 'd', 'e'].map((subject) =>
+      factory.quad(
+        factory.namedNode(`https://example.com/${subject}`),
+        factory.namedNode('http://www.w3.org/1999/02/22-rdf-syntax-ns#type'),
+        factory.namedNode(`${skos}Concept`),
+      ),
+    );
+    quads.push(
+      label('a', 'prefLabel', 'Zebra', 'en'),
+      label('a', 'prefLabel', 'Aap', 'nl'),
+      label('b', 'prefLabel', 'Mier', 'nl'),
+      label('d', 'prefLabel', 'Kat', 'nl'),
+      label('c', 'prefLabel', 'Kat', 'nl'),
+      label('e', 'altLabel', 'Peer', 'nl'),
+      label('e', 'altLabel', 'Appel', 'nl'),
+    );
+
+    const orderOf = async (source: RDF.Quad[]) => {
+      fetcherMock.fetchTriples.mockResolvedValueOnce(
+        Readable.from(source) as never,
+      );
+      const response = await service.search(
+        'x',
+        QueryMode.RAW,
+        dataset,
+        distribution,
+        10_000,
+        10_000,
+      );
+      return (response.result as Terms).terms.map((term) => term.id.value);
+    };
+
+    // Each term by its alphabetically first label, and terms labelled alike by IRI.
+    const expected = ['a', 'e', 'c', 'd', 'b'].map(
+      (subject) => `https://example.com/${subject}`,
+    );
+    expect(await orderOf(quads)).toEqual(expected);
+    expect(await orderOf([...quads].reverse())).toEqual(expected);
   });
 
   it('times out while waiting for a response', async () => {
