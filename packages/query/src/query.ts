@@ -65,7 +65,7 @@ export interface BuildSearchQueryOptions {
 export interface BuildSearchQueryResult {
   /** The query with #LIMIT# replaced and ?genres parameterized (if applicable). */
   query: string;
-  /** Bindings for SPARQL variables (?query, ?virtuosoQuery, ?datasetUri, ?limit). */
+  /** Bindings for SPARQL variables (?query, ?virtuosoQuery, ?foldedQuery, ?datasetUri, ?limit). */
   bindings: Record<string, RDF.Term>;
 }
 
