@@ -9,17 +9,32 @@ export function queryVariants(query: string, type: QueryMode) {
       return new Map([
         ['query', query],
         ['virtuosoQuery', query],
+        ['foldedQuery', foldedQuery(query)],
       ]);
     case QueryMode.OPTIMIZED:
       return new Map([
         ['query', stringQuery(query)],
         ['virtuosoQuery', virtuosoQuery(stringQuery(query))],
+        ['foldedQuery', foldedQuery(query)],
       ]);
   }
 }
 
 const stringQuery = (query: string) =>
   query.toLowerCase().replace(/\s+/g, ' ').trim();
+
+/**
+ * Lowercase words without diacritical marks, separated by single spaces, as a word index such as
+ * QLever’s `ql:has-word` stores them. Letters that do not decompose, such as ł, ø and ß, are kept.
+ */
+const foldedQuery = (query: string) =>
+  query
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .normalize('NFC')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
 
 const virtuosoQuery = (query: string) =>
   join(quote(filterStopWords(split(escape(query)))));

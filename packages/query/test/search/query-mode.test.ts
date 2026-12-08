@@ -7,6 +7,7 @@ describe('Search query', () => {
       new Map([
         ['query', 'test'],
         ['virtuosoQuery', "'test'"],
+        ['foldedQuery', 'test'],
       ]),
     );
   });
@@ -16,6 +17,7 @@ describe('Search query', () => {
       new Map([
         ['query', 'dr. h. colijnstraat'],
         ['virtuosoQuery', "'dr.' AND 'h.' AND 'colijnstraat'"],
+        ['foldedQuery', 'dr h colijnstraat'],
       ]),
     );
   });
@@ -25,6 +27,7 @@ describe('Search query', () => {
       new Map([
         ['query', 'a b c'],
         ['virtuosoQuery', "'a' AND 'b' AND 'c'"],
+        ['foldedQuery', 'a b c'],
       ]),
     );
   });
@@ -34,6 +37,7 @@ describe('Search query', () => {
       new Map([
         ['query', 'a and b c or d'],
         ['virtuosoQuery', "'a' and 'b' AND 'c' or 'd'"],
+        ['foldedQuery', 'a and b c or d'],
       ]),
     );
   });
@@ -48,6 +52,7 @@ describe('Search query', () => {
           'virtuosoQuery',
           "'rex' AND 'stewart\\'s' AND '\\'big\\'' AND 'eight'",
         ],
+        ['foldedQuery', 'rex stewart s big eight'],
       ]),
     );
   });
@@ -57,15 +62,32 @@ describe('Search query', () => {
       new Map([
         ['query', 'sammy dowds & leslie'],
         ['virtuosoQuery', "'sammy' AND 'dowds' AND 'leslie'"],
+        ['foldedQuery', 'sammy dowds leslie'],
       ]),
     );
   });
 
-  it('keeps raw queries unchanged', () => {
+  it('folds diacritics and splits words on non-letters', () => {
+    expect(
+      queryVariants(
+        'Desiré Wiśniewski-Łukasz O’Brien',
+        QueryMode.OPTIMIZED,
+      ).get('foldedQuery'),
+    ).toBe('desire wisniewski łukasz o brien');
+  });
+
+  it('keeps syllables that decompose into letters, such as Hangul', () => {
+    expect(queryVariants('한국', QueryMode.OPTIMIZED).get('foldedQuery')).toBe(
+      '한국',
+    );
+  });
+
+  it('keeps raw queries unchanged, apart from the folded variant', () => {
     expect(queryVariants("Rex Stewart's Big Eight", QueryMode.RAW)).toEqual(
       new Map([
         ['query', "Rex Stewart's Big Eight"],
         ['virtuosoQuery', "Rex Stewart's Big Eight"],
+        ['foldedQuery', 'rex stewart s big eight'],
       ]),
     );
   });
