@@ -484,6 +484,23 @@ describe('buildSearchQuery', () => {
     // Virtuoso format: 'word1' AND 'word2' for multi-word queries
     expect(result.bindings['virtuosoQuery'].value).toBe("'van' AND 'gogh'");
   });
+
+  it('binds each folded word as a constant', () => {
+    const { dataset, distribution } = createTestDataset(
+      'SELECT * WHERE { ?label ql:has-word ?foldedWord1, ?foldedWord2, ?foldedWord3 }',
+    );
+    const { query, bindings } = buildSearchQuery({
+      dataset,
+      distribution,
+      searchTerm: 'Van Gógh',
+      queryMode: QueryMode.OPTIMIZED,
+      limit: 100,
+    });
+
+    expect(substituteBindings(query, bindings)).toBe(
+      'SELECT * WHERE { ?label ql:has-word "van", "gogh", "van" }',
+    );
+  });
 });
 
 const dataFactory = new DataFactory();
