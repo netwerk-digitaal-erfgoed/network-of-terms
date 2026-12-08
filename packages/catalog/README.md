@@ -88,7 +88,7 @@ Search and lookup queries are SPARQL `CONSTRUCT` queries that the Network of Ter
 
 - `?query` – the search string, lowercased and trimmed (the default `OPTIMIZED` query mode).
 - `?virtuosoQuery` – the same string with each token quoted and joined by `AND`, ready for Virtuoso’s `bif:contains`.
-- `?foldedQuery` – the search string as lowercase words without diacritical marks (‘Desiré O’Brien’ becomes ‘desire o brien’), split on anything but letters and digits, and joined by single spaces. That is how QLever’s `ql:has-word` index stores words; letters that do not decompose, such as ł, ø and ß, are kept.
+- `?foldedQuery` – the search string as lowercase words without diacritical marks (‘Desiré O’Brien’ becomes ‘desire o brien’), split on anything but letters and digits, and joined by single spaces. That is how QLever’s `ql:has-word` index stores words; letters that do not decompose, such as ł, ø and ß, are kept. It is folded in the `RAW` query mode too, drops a `*` wildcard, and is empty for a search string without letters or digits.
 - `?uris` in lookup queries – replaced by `VALUES ?uri { … }` with the URIs being looked up.
 - `?datasetUri` in search queries – bound to the IRI of the dataset being searched.
 

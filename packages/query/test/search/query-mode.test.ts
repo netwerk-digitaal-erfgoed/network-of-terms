@@ -76,6 +76,12 @@ describe('Search query', () => {
     ).toBe('desire wisniewski łukasz o brien');
   });
 
+  it('keeps syllables that decompose into letters, such as Hangul', () => {
+    expect(queryVariants('한국', QueryMode.OPTIMIZED).get('foldedQuery')).toBe(
+      '한국',
+    );
+  });
+
   it('keeps raw queries unchanged, apart from the folded variant', () => {
     expect(queryVariants("Rex Stewart's Big Eight", QueryMode.RAW)).toEqual(
       new Map([
