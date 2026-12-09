@@ -148,13 +148,15 @@ jobs:
       # timed-out upload, leaves that draft behind. The action then can’t find
       # the record and every later run fails, so discard the draft first. The
       # concurrency group guarantees no other run is still working on it.
+      # The list also holds published versions, which can’t be deleted: only
+      # unpublished ones have `submitted` false.
       - name: Discard draft left by an earlier run
         env:
           ZENODO_TOKEN: ${{ secrets.ZENODO_TOKEN }}
         run: |
           curl --fail-with-body --silent --show-error --get https://zenodo.org/api/deposit/depositions \
             --header "Authorization: Bearer $ZENODO_TOKEN" --data status=draft \
-            | jq -r --arg concept "${CONCEPT_DOI##*.}" '.[] | select((.conceptrecid | tostring) == $concept) | .id' \
+            | jq -r --arg concept "${CONCEPT_DOI##*.}" '.[] | select((.conceptrecid | tostring) == $concept and .submitted == false) | .id' \
             | while read -r id; do
                 echo "Discarding draft $id"
                 curl --fail-with-body --silent --show-error --request DELETE \
