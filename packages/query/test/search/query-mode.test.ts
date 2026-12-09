@@ -3,7 +3,7 @@ import { QueryMode, queryVariants } from '../../src/index.js';
 
 describe('Search query', () => {
   it('transforms simple query', () => {
-    expect(queryVariants('test', QueryMode.OPTIMIZED)).toEqual(
+    expect(variantsWithoutWords('test', QueryMode.OPTIMIZED)).toEqual(
       new Map([
         ['query', 'test'],
         ['virtuosoQuery', "'test'"],
@@ -13,7 +13,9 @@ describe('Search query', () => {
   });
 
   it('transforms multiple word query', () => {
-    expect(queryVariants('Dr. H. Colijnstraat', QueryMode.OPTIMIZED)).toEqual(
+    expect(
+      variantsWithoutWords('Dr. H. Colijnstraat', QueryMode.OPTIMIZED),
+    ).toEqual(
       new Map([
         ['query', 'dr. h. colijnstraat'],
         ['virtuosoQuery', "'dr.' AND 'h.' AND 'colijnstraat'"],
@@ -23,7 +25,7 @@ describe('Search query', () => {
   });
 
   it('trims whitespaces', () => {
-    expect(queryVariants('   a   b  c  ', QueryMode.OPTIMIZED)).toEqual(
+    expect(variantsWithoutWords('   a   b  c  ', QueryMode.OPTIMIZED)).toEqual(
       new Map([
         ['query', 'a b c'],
         ['virtuosoQuery', "'a' AND 'b' AND 'c'"],
@@ -33,7 +35,7 @@ describe('Search query', () => {
   });
 
   it('skips already present boolean operators', () => {
-    expect(queryVariants('a AND b c or d', QueryMode.OPTIMIZED)).toEqual(
+    expect(variantsWithoutWords('a AND b c or d', QueryMode.OPTIMIZED)).toEqual(
       new Map([
         ['query', 'a and b c or d'],
         ['virtuosoQuery', "'a' and 'b' AND 'c' or 'd'"],
@@ -44,7 +46,7 @@ describe('Search query', () => {
 
   it('escapes quotation marks', () => {
     expect(
-      queryVariants("Rex Stewart's 'Big' Eight", QueryMode.OPTIMIZED),
+      variantsWithoutWords("Rex Stewart's 'Big' Eight", QueryMode.OPTIMIZED),
     ).toEqual(
       new Map([
         ['query', "rex stewart's 'big' eight"],
@@ -58,7 +60,9 @@ describe('Search query', () => {
   });
 
   it('removes stop words', () => {
-    expect(queryVariants('Sammy Dowds & Leslie', QueryMode.OPTIMIZED)).toEqual(
+    expect(
+      variantsWithoutWords('Sammy Dowds & Leslie', QueryMode.OPTIMIZED),
+    ).toEqual(
       new Map([
         ['query', 'sammy dowds & leslie'],
         ['virtuosoQuery', "'sammy' AND 'dowds' AND 'leslie'"],
@@ -69,7 +73,7 @@ describe('Search query', () => {
 
   it('folds diacritics and splits words on non-letters', () => {
     expect(
-      queryVariants(
+      variantsWithoutWords(
         'Desiré Wiśniewski-Łukasz O’Brien',
         QueryMode.OPTIMIZED,
       ).get('foldedQuery'),
@@ -77,13 +81,41 @@ describe('Search query', () => {
   });
 
   it('keeps syllables that decompose into letters, such as Hangul', () => {
-    expect(queryVariants('한국', QueryMode.OPTIMIZED).get('foldedQuery')).toBe(
-      '한국',
-    );
+    expect(
+      variantsWithoutWords('한국', QueryMode.OPTIMIZED).get('foldedQuery'),
+    ).toBe('한국');
+  });
+
+  it('binds each folded word separately', () => {
+    expect(foldedWords('Jan de Vries')).toEqual([
+      'jan',
+      'de',
+      'vries',
+      'jan',
+      'jan',
+      'jan',
+    ]);
+  });
+
+  it('leaves out words beyond the sixth', () => {
+    expect(foldedWords('a b c d e f g')).toEqual([
+      'a',
+      'b',
+      'c',
+      'd',
+      'e',
+      'f',
+    ]);
+  });
+
+  it('binds empty words for a query without letters or digits', () => {
+    expect(foldedWords('?!')).toEqual(['', '', '', '', '', '']);
   });
 
   it('keeps raw queries unchanged, apart from the folded variant', () => {
-    expect(queryVariants("Rex Stewart's Big Eight", QueryMode.RAW)).toEqual(
+    expect(
+      variantsWithoutWords("Rex Stewart's Big Eight", QueryMode.RAW),
+    ).toEqual(
       new Map([
         ['query', "Rex Stewart's Big Eight"],
         ['virtuosoQuery', "Rex Stewart's Big Eight"],
@@ -92,3 +124,15 @@ describe('Search query', () => {
     );
   });
 });
+
+const variantsWithoutWords = (query: string, mode: QueryMode) =>
+  new Map(
+    [...queryVariants(query, mode)].filter(
+      ([name]) => !name.startsWith('foldedWord'),
+    ),
+  );
+
+const foldedWords = (query: string) =>
+  [...queryVariants(query, QueryMode.OPTIMIZED)]
+    .filter(([name]) => name.startsWith('foldedWord'))
+    .map(([, word]) => word);
