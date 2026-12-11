@@ -1,0 +1,100 @@
+{
+  "@context": "https://schema.org",
+  "@id": "https://millthesaurus.org/void.php#dataset",
+  "@type": "Dataset",
+  "name": [
+    {
+      "@language": "en",
+      "@value": "TIMS Dictionary of Molinology"
+    },
+    {
+      "@language": "nl",
+      "@value": "TIMS Dictionary of Molinology (Molenkunde)"
+    }
+  ],
+  "alternateName": [
+    {
+      "@language": "nl",
+      "@value": "Molenkunde"
+    },
+    {
+      "@language": "de",
+      "@value": "Mühlenkunde"
+    },
+    {
+      "@language": "fr",
+      "@value": "Molinologie"
+    }
+  ],
+  "genre": [
+    {
+      "@id": "https://data.cultureelerfgoed.nl/termennetwerk/onderwerpen/Objecten"
+    },
+    {
+      "@id": "https://data.cultureelerfgoed.nl/termennetwerk/onderwerpen/Technieken"
+    },
+    {
+      "@id": "https://data.cultureelerfgoed.nl/termennetwerk/onderwerpen/Activiteiten"
+    }
+  ],
+  "creator": [
+    {
+      "@id": "https://molinology.org/"
+    }
+  ],
+  "url": [
+    {
+      "@id": "https://w3id.org/molinology/"
+    }
+  ],
+  "mainEntityOfPage": [
+    {
+      "@id": "https://millthesaurus.org/"
+    }
+  ],
+  "description": [
+    {
+      "@language": "en",
+      "@value": "Mill terminology in Dutch, English, German and French, taken from the TIMS Dictionary of Molinology of The International Molinological Society (TIMS). The thesaurus has more than 4,800 concepts covering types of mills, mill parts, machinery, processes and materials, each with a permanent URI, labels in four languages and its place in the dictionary's hierarchy."
+    },
+    {
+      "@language": "nl",
+      "@value": "Molenterminologie in het Nederlands, Engels, Duits en Frans, afkomstig uit het TIMS Dictionary of Molinology van The International Molinological Society (TIMS). De thesaurus heeft meer dan 4.800 begrippen over molentypen, molenonderdelen, machines, processen en materialen, elk met een permanente URI, termen in vier talen en een plaats in de hiërarchie van het woordenboek."
+    }
+  ],
+  "inLanguage": [
+    "nl",
+    "en",
+    "de",
+    "fr"
+  ],
+  "distribution": [
+    {
+      "@id": "https://millthesaurus.org/sparql",
+      "@type": "DataDownload",
+      "contentUrl": "https://millthesaurus.org/sparql",
+      "encodingFormat": "application/sparql-query",
+      "potentialAction": [
+        {
+          "@type": "SearchAction",
+          "query": "file://../queries/search/tims-molinology.rq"
+        },
+        {
+          "@type": "FindAction",
+          "query": "file://../queries/lookup/tims-molinology.rq"
+        },
+        {
+          "@type": "Action",
+          "target": {
+            "@type": "EntryPoint",
+            "actionApplication": {
+              "@id": "https://reconciliation-api.github.io/specs/latest/",
+              "@type": "SoftwareApplication"
+            },
+            "urlTemplate": "https://termennetwerk-api.netwerkdigitaalerfgoed.nl/reconcile/{dataset}"
+          }
+        }
+      ]
+    }
+  ]
+}
