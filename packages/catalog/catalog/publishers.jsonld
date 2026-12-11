@@ -417,6 +417,15 @@
         }
       ],
       "alternateName": "Scouting"
+    },
+    {
+      "@id": "https://molinology.org/",
+      "@type": "Organization",
+      "name": [
+        { "@language": "en", "@value": "The International Molinological Society (TIMS)" },
+        { "@language": "nl", "@value": "The International Molinological Society (TIMS)" }
+      ],
+      "alternateName": "TIMS"
     }
   ]
 }
