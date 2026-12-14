@@ -1,11 +1,9 @@
 PREFIX aat: <http://vocab.getty.edu/aat/>
-PREFIX dcterms: <http://purl.org/dc/terms/>
-PREFIX gvp: <http://vocab.getty.edu/ontology#>
-PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX crm: <http://www.cidoc-crm.org/cidoc-crm/>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
-PREFIX skosxl: <http://www.w3.org/2008/05/skos-xl#>
 
+# AAT in Linked Art (CIDOC-CRM), from NDE’s own QLever copy: see search/aat.rq for the model.
 CONSTRUCT {
     ?uri a skos:Concept ;
         skos:prefLabel ?prefLabel ;
@@ -13,8 +11,7 @@ CONSTRUCT {
         skos:scopeNote ?scopeNote ;
         rdfs:seeAlso ?rdfs_seeAlso ;
         skos:broader ?broader_uri ;
-        skos:narrower ?narrower_uri ;
-        skos:exactMatch ?exactMatch_uri .
+        skos:narrower ?narrower_uri .
     ?broader_uri skos:prefLabel ?broader_prefLabel .
     ?narrower_uri skos:prefLabel ?narrower_prefLabel .
 }
@@ -23,64 +20,83 @@ WHERE {
     # Bicycles: <http://vocab.getty.edu/aat/300212636>
     # Wars: <http://vocab.getty.edu/aat/300055314>
     VALUES ?uri { ?uris }
-    FILTER NOT EXISTS { ?uri a gvp:GuideTerm }
-    VALUES ?language {
-        aat:300388256 # Dutch
-        aat:300388277 # English
-    }
+    # Concepts, facets and hierarchy names, as before Getty’s switch: only guide terms are left out.
+    VALUES ?type { aat:300458857 aat:300386699 aat:300458867 }
+    ?uri crm:P2_has_type ?type .
 
-    # Only terms with a Dutch or English label, as before; the labels themselves come from the
-    # first branch below.
-    ?uri skosxl:prefLabel [
-        dcterms:language ?language ; # Faster than FILTER(langMatches(...): https://vocab.getty.edu/queries#Find_Terms_by_Language_Tag
-        skosxl:literalForm ?prefLabel
-    ]
-
-    # One UNION branch per independently multi-valued property, and not an OPTIONAL group:
-    # see “One UNION branch per multi-valued property” in the catalog README.
-    # The branches share the ?language values above rather than each declaring their own, which is
-    # also why none of them may sit in an OPTIONAL here: GraphDB stops applying the outer VALUES to
-    # a branch inside one and answers with labels in every language Getty holds.
+    # One UNION branch per independently multi-valued property: see “One UNION branch per multi-valued
+    # property” in the catalog README.
     {
         {
-            ?uri skosxl:prefLabel [
-                dcterms:language ?language ; # Faster than FILTER(langMatches(...): https://vocab.getty.edu/queries#Find_Terms_by_Language_Tag
-                skosxl:literalForm ?prefLabel
-            ]
+            {
+                ?uri crm:P1_is_identified_by ?prefLabelNode .
+                ?prefLabelNode crm:P2_has_type aat:300417476 ; # Descriptor
+                    crm:P72_has_language aat:300388256 ; # Dutch
+                    crm:P190_has_symbolic_content ?prefLabelString .
+                VALUES ?prefLabelTag { "nl" }
+            }
+            UNION {
+                # Getty’s preferred term: one per term, in English, with no language on the name.
+                ?uri crm:P1_is_identified_by ?preferredTermNode .
+                ?preferredTermNode crm:P2_has_type aat:300404670 ; # Preferred term
+                    crm:P190_has_symbolic_content ?prefLabelString .
+                VALUES ?prefLabelTag { "en" }
+            }
         }
         UNION {
-            ?uri skosxl:altLabel [
-                dcterms:language ?language ;
-                skosxl:literalForm ?altLabel
-            ]
+            ?uri crm:P1_is_identified_by ?altLabelNode .
+            ?altLabelNode crm:P2_has_type aat:300417478 ; # Used for term
+                crm:P72_has_language ?altLabelLanguage ;
+                crm:P190_has_symbolic_content ?altLabelString .
+            VALUES (?altLabelLanguage ?altLabelTag) { (aat:300388256 "nl") (aat:300388277 "en") }
         }
         UNION {
-            ?uri skos:scopeNote [
-                dcterms:language ?language ;
-                rdf:value ?scopeNote
-            ]
+            ?uri crm:P129i_is_subject_of ?scopeNoteNode .
+            ?scopeNoteNode crm:P2_has_type aat:300435416 ; # Descriptive note
+                crm:P72_has_language ?scopeNoteLanguage ;
+                crm:P190_has_symbolic_content ?scopeNoteString .
+            VALUES (?scopeNoteLanguage ?scopeNoteTag) { (aat:300388256 "nl") (aat:300388277 "en") }
         }
         UNION {
-            ?uri rdfs:seeAlso ?rdfs_seeAlso
+            ?uri skos:broader ?broader_uri .
+            {
+                ?broader_uri crm:P1_is_identified_by ?broaderNode .
+                ?broaderNode crm:P2_has_type aat:300417476 ; # Descriptor
+                    crm:P72_has_language aat:300388256 ; # Dutch
+                    crm:P190_has_symbolic_content ?broaderString .
+                VALUES ?broaderTag { "nl" }
+            }
+            UNION {
+                ?broader_uri crm:P1_is_identified_by ?broaderPreferredTermNode .
+                ?broaderPreferredTermNode crm:P2_has_type aat:300404670 ; # Preferred term
+                    crm:P190_has_symbolic_content ?broaderString .
+                VALUES ?broaderTag { "en" }
+            }
         }
         UNION {
-            ?uri gvp:broaderPreferred ?broader_uri .
-            ?broader_uri skosxl:prefLabel [
-                dcterms:language ?language ;
-                skosxl:literalForm ?broader_prefLabel
-            ]
-        }
-        UNION {
-            ?uri skos:narrower ?narrower_uri .
-            ?narrower_uri skosxl:prefLabel [
-                dcterms:language ?language ;
-                skosxl:literalForm ?narrower_prefLabel
-            ]
-        }
-        UNION {
-            ?uri skos:exactMatch ?exactMatch_uri . # Has no labels.
-            FILTER(?exactMatch_uri != ?uri) # Exclude self-reference.
+            ?narrower_uri skos:broader ?uri .
+            {
+                ?narrower_uri crm:P1_is_identified_by ?narrowerNode .
+                ?narrowerNode crm:P2_has_type aat:300417476 ; # Descriptor
+                    crm:P72_has_language aat:300388256 ; # Dutch
+                    crm:P190_has_symbolic_content ?narrowerString .
+                VALUES ?narrowerTag { "nl" }
+            }
+            UNION {
+                ?narrower_uri crm:P1_is_identified_by ?narrowerPreferredTermNode .
+                ?narrowerPreferredTermNode crm:P2_has_type aat:300404670 ; # Preferred term
+                    crm:P190_has_symbolic_content ?narrowerString .
+                VALUES ?narrowerTag { "en" }
+            }
         }
     }
+
+    # Tag the names and build the Getty page link only for the terms looked up: see search/aat.rq.
+    BIND(STRLANG(?prefLabelString, ?prefLabelTag) AS ?prefLabel)
+    BIND(STRLANG(?altLabelString, ?altLabelTag) AS ?altLabel)
+    BIND(STRLANG(?scopeNoteString, ?scopeNoteTag) AS ?scopeNote)
+    BIND(IRI(CONCAT("https://www.getty.edu/research/vocabularies/aat/", STRAFTER(STR(?uri), "/aat/"))) AS ?rdfs_seeAlso)
+    BIND(STRLANG(?broaderString, ?broaderTag) AS ?broader_prefLabel)
+    BIND(STRLANG(?narrowerString, ?narrowerTag) AS ?narrower_prefLabel)
 }
 LIMIT 10000

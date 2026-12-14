@@ -1,52 +1,56 @@
 PREFIX aat: <http://vocab.getty.edu/aat/>
-PREFIX dcterms: <http://purl.org/dc/terms/>
-PREFIX gvp: <http://vocab.getty.edu/ontology#>
-PREFIX luc: <http://www.ontotext.com/owlim/lucene#>
-PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX crm: <http://www.cidoc-crm.org/cidoc-crm/>
+PREFIX ql: <http://qlever.cs.uni-freiburg.de/builtin-functions/>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
-PREFIX skosxl: <http://www.w3.org/2008/05/skos-xl#>
-PREFIX void: <http://rdfs.org/ns/void#>
+PREFIX vrank: <http://purl.org/voc/vrank#>
 
+# AAT as Getty publishes it since December 2026: Linked Art (CIDOC-CRM), served from NDE’s own QLever
+# copy, which has a full-text index on names. A term’s names are separate nodes, each with a plain
+# string, a language and a type: “descriptor” for the preferred name in that language, “used for
+# term” for an alternative one. Names carry no language tag, so the query adds it. The English
+# preferred name is Getty’s “preferred term”: one per term, and also its rdfs:label, of which some
+# terms have two.
 CONSTRUCT {
     ?uri a skos:Concept ;
+        vrank:simpleRank ?score ;
         skos:prefLabel ?prefLabel ;
         skos:altLabel ?altLabel ;
         skos:scopeNote ?scopeNote ;
         rdfs:seeAlso ?rdfs_seeAlso ;
         skos:broader ?broader_uri ;
-        skos:narrower ?narrower_uri ;
-        skos:exactMatch ?exactMatch_uri .
+        skos:narrower ?narrower_uri .
     ?broader_uri skos:prefLabel ?broader_prefLabel .
     ?narrower_uri skos:prefLabel ?narrower_prefLabel .
-    ?exactMatch_uri skos:prefLabel ?exactMatch_prefLabel .
 }
 WHERE {
-    VALUES ?language {
-        aat:300388256 # Dutch
-        aat:300388277 # English
-    }
-
-    # Pre-filter by language BEFORE the expensive subquery (based on Comunica query optimization).
-    ?uri skosxl:prefLabel [
-        dcterms:language ?language ; # Faster than FILTER(langMatches(...)): https://vocab.getty.edu/queries#Find_Terms_by_Language_Tag
-        skosxl:literalForm ?prefLabel
-    ]
-
     {
-        SELECT DISTINCT ?uri WHERE {
-            ?uri luc:term ?query ;
-                a ?type ;
-                void:inDataset <http://vocab.getty.edu/dataset/aat> .
-            ?type rdfs:subClassOf gvp:Subject .
-            FILTER (?type != gvp:Subject) .
-            FILTER NOT EXISTS { ?uri a gvp:GuideTerm }
+        SELECT ?uri (MAX(?nameScore) AS ?score) WHERE {
+            # Any name of the term, in any language, with a word that starts with each word searched for.
+            # Each word in a subquery of its own, and all of them in one more, so QLever plans them apart
+            # from each other and from the rest: in one group, planning took seconds. STRSTARTS on the
+            # indexed words is a range lookup, not a scan.
+            {
+                SELECT DISTINCT ?name WHERE {
+                    { SELECT DISTINCT ?name WHERE { ?name ql:has-word ?word1 . FILTER(STRSTARTS(?word1, ?foldedWord1)) } }
+                    { SELECT DISTINCT ?name WHERE { ?name ql:has-word ?word2 . FILTER(STRSTARTS(?word2, ?foldedWord2)) } }
+                    { SELECT DISTINCT ?name WHERE { ?name ql:has-word ?word3 . FILTER(STRSTARTS(?word3, ?foldedWord3)) } }
+                    { SELECT DISTINCT ?name WHERE { ?name ql:has-word ?word4 . FILTER(STRSTARTS(?word4, ?foldedWord4)) } }
+                    { SELECT DISTINCT ?name WHERE { ?name ql:has-word ?word5 . FILTER(STRSTARTS(?word5, ?foldedWord5)) } }
+                    { SELECT DISTINCT ?name WHERE { ?name ql:has-word ?word6 . FILTER(STRSTARTS(?word6, ?foldedWord6)) } }
+                }
+            }
+            ?nameNode crm:P190_has_symbolic_content ?name .
+            ?uri crm:P1_is_identified_by ?nameNode ;
+                crm:P2_has_type aat:300458857 . # Concepts: no guide terms, facets or hierarchy names.
 
+            # Getty’s RDF doesn’t say which of a term’s broader terms is the preferred one (only its
+            # JSON-LD does), so the selections follow every broader term.
             {
                 VALUES ?genreUri { ?genres }
                 # Materialen
                 FILTER(?genreUri = <https://data.cultureelerfgoed.nl/termennetwerk/onderwerpen/Materialen>)
-                ?uri gvp:broaderPreferred+ <http://vocab.getty.edu/aat/300010357> .
+                ?uri skos:broader+ aat:300010357 .
             }
             UNION
             {
@@ -56,14 +60,14 @@ WHERE {
                     <https://data.cultureelerfgoed.nl/termennetwerk/onderwerpen/Stijlen>,
                     <https://data.cultureelerfgoed.nl/termennetwerk/onderwerpen/Periodes>
                 ))
-                ?uri gvp:broaderPreferred+ <http://vocab.getty.edu/aat/300015646> .
+                ?uri skos:broader+ aat:300015646 .
             }
             UNION
             {
                 VALUES ?genreUri { ?genres }
                 # Processen en Technieken
                 FILTER(?genreUri = <https://data.cultureelerfgoed.nl/termennetwerk/onderwerpen/Technieken>)
-                ?uri gvp:broaderPreferred+ <http://vocab.getty.edu/aat/300053001> .
+                ?uri skos:broader+ aat:300053001 .
             }
             UNION
             {
@@ -76,57 +80,91 @@ WHERE {
                     <https://data.cultureelerfgoed.nl/termennetwerk/onderwerpen/Technieken>
                 ))
             }
+            # A name equal to the search string first, then shorter names: closer to what was typed. Compare
+            # the name without its qualifier, “fietsen” for “fietsen (transportmiddelen)”, and with
+            # punctuation as spaces, as the search string is folded. Accents still differ: SPARQL can’t
+            # remove them.
+            BIND(REPLACE(REPLACE(LCASE(STR(?name)), "\\s*\\(.*\\)$", ""), "[^\\p{L}\\p{N}]+", " ") AS ?bareName)
+            BIND(IF(?bareName = ?foldedQuery, 1, 0) + 1 / STRLEN(?bareName) AS ?nameScore)
         }
+        GROUP BY ?uri
+        ORDER BY DESC(?score)
         #LIMIT#
     }
-    # One UNION branch per independently multi-valued property, and not an OPTIONAL group:
-    # see “One UNION branch per multi-valued property” in the catalog README.
-    # The branches share the ?language values above rather than each declaring their own, which is
-    # also why none of them may sit in an OPTIONAL here: GraphDB stops applying the outer VALUES to
-    # a branch inside one and answers with labels in every language Getty holds.
+
+    # One UNION branch per independently multi-valued property: see “One UNION branch per multi-valued
+    # property” in the catalog README.
     {
         {
-            ?uri skosxl:prefLabel [
-                dcterms:language ?language ;
-                skosxl:literalForm ?prefLabel
-            ]
+            {
+                ?uri crm:P1_is_identified_by ?prefLabelNode .
+                ?prefLabelNode crm:P2_has_type aat:300417476 ; # Descriptor
+                    crm:P72_has_language aat:300388256 ; # Dutch
+                    crm:P190_has_symbolic_content ?prefLabelString .
+                VALUES ?prefLabelTag { "nl" }
+            }
+            UNION {
+                # Getty’s preferred term: one per term, in English, with no language on the name.
+                ?uri crm:P1_is_identified_by ?preferredTermNode .
+                ?preferredTermNode crm:P2_has_type aat:300404670 ; # Preferred term
+                    crm:P190_has_symbolic_content ?prefLabelString .
+                VALUES ?prefLabelTag { "en" }
+            }
         }
         UNION {
-            ?uri skosxl:altLabel [
-                dcterms:language ?language ;
-                skosxl:literalForm ?altLabel
-            ]
+            ?uri crm:P1_is_identified_by ?altLabelNode .
+            ?altLabelNode crm:P2_has_type aat:300417478 ; # Used for term
+                crm:P72_has_language ?altLabelLanguage ;
+                crm:P190_has_symbolic_content ?altLabelString .
+            VALUES (?altLabelLanguage ?altLabelTag) { (aat:300388256 "nl") (aat:300388277 "en") }
         }
         UNION {
-            ?uri skos:scopeNote [
-                dcterms:language ?language ;
-                rdf:value ?scopeNote
-            ]
+            ?uri crm:P129i_is_subject_of ?scopeNoteNode .
+            ?scopeNoteNode crm:P2_has_type aat:300435416 ; # Descriptive note
+                crm:P72_has_language ?scopeNoteLanguage ;
+                crm:P190_has_symbolic_content ?scopeNoteString .
+            VALUES (?scopeNoteLanguage ?scopeNoteTag) { (aat:300388256 "nl") (aat:300388277 "en") }
         }
         UNION {
-            ?uri rdfs:seeAlso ?rdfs_seeAlso
+            ?uri skos:broader ?broader_uri .
+            {
+                ?broader_uri crm:P1_is_identified_by ?broaderNode .
+                ?broaderNode crm:P2_has_type aat:300417476 ; # Descriptor
+                    crm:P72_has_language aat:300388256 ; # Dutch
+                    crm:P190_has_symbolic_content ?broaderString .
+                VALUES ?broaderTag { "nl" }
+            }
+            UNION {
+                ?broader_uri crm:P1_is_identified_by ?broaderPreferredTermNode .
+                ?broaderPreferredTermNode crm:P2_has_type aat:300404670 ; # Preferred term
+                    crm:P190_has_symbolic_content ?broaderString .
+                VALUES ?broaderTag { "en" }
+            }
         }
         UNION {
-            ?uri gvp:broaderPreferred ?broader_uri .
-            ?broader_uri skosxl:prefLabel [
-                dcterms:language ?language ;
-                skosxl:literalForm ?broader_prefLabel
-            ]
-        }
-        UNION {
-            ?uri skos:narrower ?narrower_uri .
-            ?narrower_uri skosxl:prefLabel [
-                dcterms:language ?language ;
-                skosxl:literalForm ?narrower_prefLabel
-            ]
-        }
-        UNION {
-            ?uri skos:exactMatch ?exactMatch_uri .
-            FILTER(?exactMatch_uri != ?uri) # Exclude self-reference.
-            ?exactMatch_uri skosxl:prefLabel [
-                dcterms:language ?language ;
-                skosxl:literalForm ?exactMatch_prefLabel
-            ]
+            ?narrower_uri skos:broader ?uri .
+            {
+                ?narrower_uri crm:P1_is_identified_by ?narrowerNode .
+                ?narrowerNode crm:P2_has_type aat:300417476 ; # Descriptor
+                    crm:P72_has_language aat:300388256 ; # Dutch
+                    crm:P190_has_symbolic_content ?narrowerString .
+                VALUES ?narrowerTag { "nl" }
+            }
+            UNION {
+                ?narrower_uri crm:P1_is_identified_by ?narrowerPreferredTermNode .
+                ?narrowerPreferredTermNode crm:P2_has_type aat:300404670 ; # Preferred term
+                    crm:P190_has_symbolic_content ?narrowerString .
+                VALUES ?narrowerTag { "en" }
+            }
         }
     }
+
+    # Tag the names and build the Getty page link only for the terms found: in the branches, QLever would
+    # do so for every Dutch and English name in AAT before joining them with the results.
+    BIND(STRLANG(?prefLabelString, ?prefLabelTag) AS ?prefLabel)
+    BIND(STRLANG(?altLabelString, ?altLabelTag) AS ?altLabel)
+    BIND(STRLANG(?scopeNoteString, ?scopeNoteTag) AS ?scopeNote)
+    BIND(IRI(CONCAT("https://www.getty.edu/research/vocabularies/aat/", STRAFTER(STR(?uri), "/aat/"))) AS ?rdfs_seeAlso)
+    BIND(STRLANG(?broaderString, ?broaderTag) AS ?broader_prefLabel)
+    BIND(STRLANG(?narrowerString, ?narrowerTag) AS ?narrower_prefLabel)
 }
