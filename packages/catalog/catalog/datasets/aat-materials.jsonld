@@ -52,7 +52,7 @@
     {
       "@id": "http://vocab.getty.edu/aat/sparql/materials",
       "@type": "DataDownload",
-      "contentUrl": "https://vocab.getty.edu/sparql",
+      "contentUrl": "https://sparql.netwerkdigitaalerfgoed.nl/aat",
       "encodingFormat": "application/sparql-query",
       "potentialAction": [
         {
