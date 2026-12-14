@@ -158,6 +158,24 @@ describe('Query against an endpoint', () => {
     );
   });
 
+  it('finds nothing, without asking the endpoint, for a word search with no letters or digits', async () => {
+    const fetchStub = vi.fn();
+    vi.stubGlobal('fetch', fetchStub);
+    const wordSearch = createTestDataset(
+      'CONSTRUCT { ?s ?p ?o } WHERE { ?o <urn:has-word> ?foldedWord1 . ?s ?p ?o }',
+    );
+    const response = await endpointService.search(
+      ' - ? ',
+      QueryMode.RAW,
+      wordSearch.dataset,
+      wordSearch.distribution,
+      10,
+      10_000,
+    );
+    expect((response.result as Terms).terms).toEqual([]);
+    expect(fetchStub).not.toHaveBeenCalled();
+  });
+
   it('says who sends the request, which Wikidata requires', async () => {
     stubEndpoint(async () => new Response('', { status: 200 }));
     await search();
