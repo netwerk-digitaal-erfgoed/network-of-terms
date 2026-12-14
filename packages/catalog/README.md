@@ -9,6 +9,11 @@ This is the catalog of terminology sources that can be queried through the
 [catalog](catalog) directory that ships with this package. Pass a path to read a catalog from somewhere else. It throws
 if the directory doesn’t exist or holds no datasets.
 
+To query a source at another endpoint than its `contentUrl`, set `SPARQL_ENDPOINT_OVERRIDES` to a JSON object that maps
+the one to the other, for example to reach a source that NDE runs itself on a host inside the cluster:
+
+    SPARQL_ENDPOINT_OVERRIDES='{"https://sparql.netwerkdigitaalerfgoed.nl/aat": "http://aat-sparql.nde.svc.cluster.local/"}'
+
 ## File layout
 
 The [catalog](catalog) directory holds everything that defines the set of terminology sources:
