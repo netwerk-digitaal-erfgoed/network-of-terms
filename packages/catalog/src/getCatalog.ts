@@ -162,6 +162,11 @@ export async function fromStore(store: RDF.Store): Promise<Catalog> {
     engine: engine as unknown as IQueryEngine,
     distinctConstruct: true,
   };
+  // A JSON object that maps a catalog endpoint to the one to query instead, such as a host inside
+  // the cluster for a source NDE runs itself.
+  const endpointOverrides: Record<string, string> = JSON.parse(
+    process.env.SPARQL_ENDPOINT_OVERRIDES ?? '{}',
+  );
 
   const creators = new Map(
     (await createLens(creatorSchema, options).find()).map((dataset) => [
@@ -227,9 +232,10 @@ export async function fromStore(store: RDF.Store): Promise<Catalog> {
               if (searchQuery.includes('?genres')) {
                 features.push(new Feature(FeatureType.GENRE_FILTER));
               }
+              const contentUrl = dataset.distribution!.contentUrl;
               return new SparqlDistribution(
                 dataset.distribution!.$id,
-                dataset.distribution!.contentUrl,
+                endpointOverrides[contentUrl] ?? contentUrl,
                 searchQuery,
                 dataset.distribution!.potentialAction.filter((action) =>
                   action.types.includes(schema.FindAction),

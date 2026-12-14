@@ -55,11 +55,12 @@ To run your own instance of the Network of Terms GraphQL API with a custom [cata
 
 ### Environment variables
 
-| Variable       | Description                         | Default                                                   |
-| -------------- | ----------------------------------- | --------------------------------------------------------- |
-| `CATALOG_PATH` | Path to the catalog directory       | the bundled `catalog` directory next to the server’s code |
-| `LOG_LEVEL`    | Pino log level (debug, info, warn…) | `info`                                                    |
-| `TRUST_PROXY`  | Trust proxy headers                 | `false`                                                   |
+| Variable                    | Description                                                                                                                        | Default                                                   |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `CATALOG_PATH`              | Path to the catalog directory                                                                                                      | the bundled `catalog` directory next to the server’s code |
+| `SPARQL_ENDPOINT_OVERRIDES` | JSON object that maps a source’s endpoint to the one to query instead; see the [catalog](../catalog/README.md#loading-the-catalog) | none                                                      |
+| `LOG_LEVEL`                 | Pino log level (debug, info, warn…)                                                                                                | `info`                                                    |
+| `TRUST_PROXY`               | Trust proxy headers                                                                                                                | `false`                                                   |
 
 ## GraphQL API
 

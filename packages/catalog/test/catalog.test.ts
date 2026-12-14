@@ -180,6 +180,32 @@ describe('Catalog', () => {
     ).toEqual('https://username:password@gtaa.apis.beeldengeluid.nl/sparql');
   });
 
+  it('replaces endpoints from SPARQL_ENDPOINT_OVERRIDES', async () => {
+    process.env.DATASET_CREDENTIALS = 'username:password';
+    process.env.SPARQL_ENDPOINT_OVERRIDES = JSON.stringify({
+      'https://username:password@gtaa.apis.beeldengeluid.nl/sparql':
+        'http://gtaa.internal/sparql',
+    });
+    try {
+      const catalog = await getCatalog(
+        resolve(
+          dirname(fileURLToPath(import.meta.url)),
+          'fixtures/credentials/',
+        ),
+      );
+      const distributionIri =
+        'https://data.beeldengeluid.nl/id/datadownload/0027';
+      expect(
+        catalog
+          .getDatasetByDistributionIri(distributionIri)!
+          .getDistributionByIri(distributionIri)
+          ?.endpoint.toString(),
+      ).toEqual('http://gtaa.internal/sparql');
+    } finally {
+      delete process.env.SPARQL_ENDPOINT_OVERRIDES;
+    }
+  });
+
   it('returns all languages', async () => {
     expect(catalog.getLanguages().sort()).toEqual(['en', 'fy', 'nl']);
   });
