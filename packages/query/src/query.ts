@@ -5,7 +5,11 @@ import Pino from 'pino';
 import PrettyMilliseconds from 'pretty-ms';
 import * as RDF from '@rdfjs/types';
 import { Term, TermsTransformer } from './terms.js';
-import { QueryMode, queryVariants } from './search/query-mode.js';
+import {
+  hasSearchableWords,
+  QueryMode,
+  queryVariants,
+} from './search/query-mode.js';
 import { Dataset, Distribution, IRI } from './catalog.js';
 import { SparqlEndpointFetcher } from 'fetch-sparql-endpoint';
 import { DataFactory } from 'rdf-data-factory';
@@ -198,6 +202,14 @@ export class QueryTermsService {
     timeoutMs: number,
     genres?: IRI[],
   ): Promise<TermsResponse> {
+    // An empty ?foldedWord would match every word in the source’s index.
+    if (
+      distribution.searchQuery.includes('?foldedWord') &&
+      !hasSearchableWords(searchQuery)
+    ) {
+      return new TermsResponse(new Terms(distribution, []), 0);
+    }
+
     const { query, bindings } = buildSearchQuery({
       dataset,
       distribution,

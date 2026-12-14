@@ -20,6 +20,13 @@ export function queryVariants(query: string, type: QueryMode) {
   }
 }
 
+/**
+ * Whether the query has a letter or digit to search for. One without, such as “-”, folds to an
+ * empty string, which a word index such as QLever’s `ql:has-word` matches with every word.
+ * Other sources may read such a query as a pattern, such as “.*”.
+ */
+export const hasSearchableWords = (query: string) => foldedQuery(query) !== '';
+
 const stringQuery = (query: string) =>
   query.toLowerCase().replace(/\s+/g, ' ').trim();
 
