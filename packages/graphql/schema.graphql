@@ -89,7 +89,7 @@
   }
   
   enum Language {
-    en fy nl
+    de en fr fy nl
   }
 
   type Query {
