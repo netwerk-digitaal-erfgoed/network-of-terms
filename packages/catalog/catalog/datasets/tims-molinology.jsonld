@@ -55,11 +55,11 @@
   "description": [
     {
       "@language": "en",
-      "@value": "Mill terminology in Dutch, English, German and French, taken from the TIMS Dictionary of Molinology of The International Molinological Society (TIMS). The thesaurus has more than 4,800 concepts covering types of mills, mill parts, machinery, processes and materials, each with a permanent URI, labels in four languages and its place in the dictionary's hierarchy."
+      "@value": "Mill terminology from the TIMS Dictionary of Molinology of The International Molinological Society (TIMS). The thesaurus has more than 4,800 concepts covering types of mills, mill parts, machinery, processes and materials, each with a permanent URI and its place in the dictionary’s hierarchy."
     },
     {
       "@language": "nl",
-      "@value": "Molenterminologie in het Nederlands, Engels, Duits en Frans, afkomstig uit het TIMS Dictionary of Molinology van The International Molinological Society (TIMS). De thesaurus heeft meer dan 4.800 begrippen over molentypen, molenonderdelen, machines, processen en materialen, elk met een permanente URI, termen in vier talen en een plaats in de hiërarchie van het woordenboek."
+      "@value": "Molenterminologie uit het TIMS Dictionary of Molinology van The International Molinological Society (TIMS). De thesaurus heeft meer dan 4.800 begrippen over molentypen, molenonderdelen, machines, processen en materialen, elk met een permanente URI en een plaats in de hiërarchie van het woordenboek."
     }
   ],
   "inLanguage": ["nl", "en", "de", "fr"],
