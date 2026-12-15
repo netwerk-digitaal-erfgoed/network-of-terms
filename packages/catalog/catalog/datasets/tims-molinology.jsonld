@@ -1,6 +1,6 @@
 {
   "@context": "https://schema.org",
-  "@id": "https://millthesaurus.org/void.php#dataset",
+  "@id": "https://w3id.org/molinology/",
   "@type": "Dataset",
   "name": [
     {
