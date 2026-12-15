@@ -62,12 +62,7 @@
       "@value": "Molenterminologie in het Nederlands, Engels, Duits en Frans, afkomstig uit het TIMS Dictionary of Molinology van The International Molinological Society (TIMS). De thesaurus heeft meer dan 4.800 begrippen over molentypen, molenonderdelen, machines, processen en materialen, elk met een permanente URI, termen in vier talen en een plaats in de hiërarchie van het woordenboek."
     }
   ],
-  "inLanguage": [
-    "nl",
-    "en",
-    "de",
-    "fr"
-  ],
+  "inLanguage": ["nl", "en", "de", "fr"],
   "distribution": [
     {
       "@id": "https://millthesaurus.org/sparql",
