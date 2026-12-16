@@ -207,7 +207,13 @@ describe('Catalog', () => {
   });
 
   it('returns all languages', async () => {
-    expect(catalog.getLanguages().sort()).toEqual(['en', 'fy', 'nl']);
+    expect(catalog.getLanguages().sort()).toEqual([
+      'de',
+      'en',
+      'fr',
+      'fy',
+      'nl',
+    ]);
   });
 
   it('loads catalog from a path', async () => {

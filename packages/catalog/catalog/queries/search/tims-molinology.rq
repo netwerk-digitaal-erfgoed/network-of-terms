@@ -1,0 +1,54 @@
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+
+CONSTRUCT {
+    ?uri a skos:Concept ;
+        skos:prefLabel ?prefLabel ;
+        skos:altLabel ?altLabel ;
+        skos:scopeNote ?scopeNote ;
+        skos:broader ?broader_uri ;
+        skos:narrower ?narrower_uri ;
+        skos:related ?related_uri ;
+        skos:exactMatch ?exactMatch_uri .
+    ?broader_uri skos:prefLabel ?broader_prefLabel .
+    ?narrower_uri skos:prefLabel ?narrower_prefLabel .
+    ?related_uri skos:prefLabel ?related_prefLabel .
+    ?exactMatch_uri skos:prefLabel ?exactMatch_prefLabel .
+}
+WHERE {
+    {
+        # A term matches on any of its preferred or alternative labels, in
+        # any of the four languages (nl, en, de, fr).
+        SELECT DISTINCT ?uri WHERE {
+            ?uri a skos:Concept ;
+                ?predicate ?label .
+            VALUES ?predicate { skos:prefLabel skos:altLabel }
+            FILTER(CONTAINS(LCASE(?label), LCASE(?query)))
+        }
+        #LIMIT#
+    }
+    # Each property is independently multi-valued, so use one UNION branch per
+    # property instead of OPTIONAL to prevent a cross-product.
+    {
+        { ?uri skos:prefLabel ?prefLabel . }
+        UNION { ?uri skos:altLabel ?altLabel . }
+        UNION { ?uri skos:scopeNote ?scopeNote . }
+        UNION {
+            ?uri skos:broader ?broader_uri .
+            ?broader_uri skos:prefLabel ?broader_prefLabel .
+        }
+        UNION {
+            ?uri skos:narrower ?narrower_uri .
+            ?narrower_uri skos:prefLabel ?narrower_prefLabel .
+        }
+        UNION {
+            ?uri skos:related ?related_uri .
+            ?related_uri skos:prefLabel ?related_prefLabel .
+        }
+        UNION {
+            ?uri skos:exactMatch ?exactMatch_uri .
+            OPTIONAL {
+                ?exactMatch_uri skos:prefLabel ?exactMatch_prefLabel .
+            }
+        }
+    }
+}
