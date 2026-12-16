@@ -6,6 +6,7 @@ PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
 PREFIX wd: <http://www.wikidata.org/entity/>
 PREFIX wdt: <http://www.wikidata.org/prop/direct/>
 PREFIX wikibase: <http://wikiba.se/ontology#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
 
 CONSTRUCT {
     ?uri a skos:Concept ;
@@ -25,7 +26,21 @@ CONSTRUCT {
         schema:parent ?parent ;
         schema:children ?child ;
         schema:spouse ?spouse ;
-        schema:sibling ?sibling .
+        schema:sibling ?sibling ;
+        schema:name ?placeName ;
+        schema:geo ?geo ;
+        schema:additionalType ?additionalType ;
+        schema:foundingDate ?foundingDate ;
+        schema:dissolutionDate ?dissolutionDate ;
+        schema:location ?location ;
+        schema:parentOrganization ?parentOrganization .
+    ?geo a schema:GeoCoordinates ;
+        schema:latitude ?latitude ;
+        schema:longitude ?longitude ;
+        schema:addressCountry ?countryCode .
+    ?additionalType schema:name ?additionalType_name .
+    ?location schema:name ?location_name .
+    ?parentOrganization schema:name ?parentOrganization_name .
     ?birthPlace schema:name ?birthPlace_name .
     ?deathPlace schema:name ?deathPlace_name .
     ?occupation schema:name ?occupation_name .
@@ -176,6 +191,98 @@ WHERE {
             OPTIONAL {
                 ?sibling rdfs:label ?sibling_name .
                 FILTER(LANG(?sibling_name) IN ("nl", "en", "mul"))
+            }
+        }
+        # An item with a coordinate location on Earth is a place; one on another globe is stated as
+        # ‘<globe IRI> Point(…)’. Where an item has several, the one whose WKT sorts first.
+        UNION {
+            ?uri wdt:P625 ?wkt .
+            FILTER(STRSTARTS(STR(?wkt), "Point("))
+            FILTER NOT EXISTS {
+                ?uri wdt:P625 ?otherWkt .
+                FILTER(STRSTARTS(STR(?otherWkt), "Point(") && STR(?otherWkt) < STR(?wkt))
+            }
+            BIND(schema:Place AS ?type)
+            BIND(IRI(CONCAT(STR(?uri), "#geo")) AS ?geo)
+            BIND(xsd:decimal(REPLACE(STR(?wkt), "^Point\\(([^ ]+) ([^ )]+)\\)$", "$2")) AS ?latitude)
+            BIND(xsd:decimal(REPLACE(STR(?wkt), "^Point\\(([^ ]+) ([^ )]+)\\)$", "$1")) AS ?longitude)
+        }
+        UNION {
+            ?uri rdfs:label ?placeName .
+            FILTER(LANG(?placeName) IN ("nl", "en", "mul"))
+            FILTER EXISTS { ?uri wdt:P625 ?placeName_wkt . FILTER(STRSTARTS(STR(?placeName_wkt), "Point(")) }
+        }
+        # The country’s ISO 3166-1 alpha-2 code; a former country has none. The Netherlands (Q55)
+        # has its code deprecated in favour of the Kingdom (Q29999) that is its own country, so the
+        # country’s country is read too. Where a place lies in several, the code that sorts first.
+        UNION {
+            {
+                ?uri wdt:P17/wdt:P297 ?countryCode .
+            } UNION {
+                ?uri wdt:P17/wdt:P17 ?country_country .
+                ?country_country wdt:P297 ?countryCode .
+            }
+            FILTER EXISTS { ?uri wdt:P625 ?country_wkt . FILTER(STRSTARTS(STR(?country_wkt), "Point(")) }
+            FILTER NOT EXISTS {
+                { ?uri wdt:P17/wdt:P297 ?otherCountryCode }
+                UNION { ?uri wdt:P17/wdt:P17/wdt:P297 ?otherCountryCode }
+                FILTER(?otherCountryCode < ?countryCode)
+            }
+            BIND(IRI(CONCAT(STR(?uri), "#geo")) AS ?geo)
+        }
+        # An item with a headquarters (P159), a parent organization (P749) or a legal form (P1454) is
+        # an organization. Walking the class hierarchy up to organization (Q43229) instead took
+        # seconds per lookup.
+        UNION {
+            ?uri wdt:P159|wdt:P749|wdt:P1454 ?organization_statement .
+            BIND(schema:Organization AS ?type)
+        }
+        # What kind of place or organization the item is: its classes (P31).
+        UNION {
+            ?uri wdt:P31 ?additionalType .
+            FILTER EXISTS {
+                { ?uri wdt:P625 ?additionalType_wkt . FILTER(STRSTARTS(STR(?additionalType_wkt), "Point(")) }
+                UNION { ?uri wdt:P159|wdt:P749|wdt:P1454 ?additionalType_statement }
+            }
+            OPTIONAL {
+                ?additionalType rdfs:label ?additionalType_name .
+                FILTER(LANG(?additionalType_name) IN ("nl", "en", "mul"))
+            }
+        }
+        # Inception and dissolution, read with their precision as a person’s dates are.
+        UNION {
+            ?uri p:P571 ?foundingDate_statement .
+            FILTER EXISTS { ?uri wdt:P159|wdt:P749|wdt:P1454 ?foundingDate_organization }
+            ?foundingDate_statement a wikibase:BestRank ;
+                psv:P571 ?foundingDate_value .
+            ?foundingDate_value wikibase:timeValue ?foundingDate_time ;
+                wikibase:timePrecision ?foundingDate_precision .
+            FILTER(?foundingDate_precision >= 9 && !STRSTARTS(STR(?foundingDate_time), "-") && !STRSTARTS(STR(?foundingDate_time), "0000"))
+            BIND(SUBSTR(STR(?foundingDate_time), 1, IF(?foundingDate_precision = 9, 4, IF(?foundingDate_precision = 10, 7, 10))) AS ?foundingDate)
+        }
+        UNION {
+            ?uri p:P576 ?dissolutionDate_statement .
+            FILTER EXISTS { ?uri wdt:P159|wdt:P749|wdt:P1454 ?dissolutionDate_organization }
+            ?dissolutionDate_statement a wikibase:BestRank ;
+                psv:P576 ?dissolutionDate_value .
+            ?dissolutionDate_value wikibase:timeValue ?dissolutionDate_time ;
+                wikibase:timePrecision ?dissolutionDate_precision .
+            FILTER(?dissolutionDate_precision >= 9 && !STRSTARTS(STR(?dissolutionDate_time), "-") && !STRSTARTS(STR(?dissolutionDate_time), "0000"))
+            BIND(SUBSTR(STR(?dissolutionDate_time), 1, IF(?dissolutionDate_precision = 9, 4, IF(?dissolutionDate_precision = 10, 7, 10))) AS ?dissolutionDate)
+        }
+        # Headquarters.
+        UNION {
+            ?uri wdt:P159 ?location .
+            OPTIONAL {
+                ?location rdfs:label ?location_name .
+                FILTER(LANG(?location_name) IN ("nl", "en", "mul"))
+            }
+        }
+        UNION {
+            ?uri wdt:P749 ?parentOrganization .
+            OPTIONAL {
+                ?parentOrganization rdfs:label ?parentOrganization_name .
+                FILTER(LANG(?parentOrganization_name) IN ("nl", "en", "mul"))
             }
         }
     }
