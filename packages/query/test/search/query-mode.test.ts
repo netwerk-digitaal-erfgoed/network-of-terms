@@ -7,6 +7,7 @@ describe('Search query', () => {
       new Map([
         ['query', 'test'],
         ['virtuosoQuery', "'test'"],
+        ['fullTextQuery', 'test'],
         ['foldedQuery', 'test'],
       ]),
     );
@@ -19,6 +20,7 @@ describe('Search query', () => {
       new Map([
         ['query', 'dr. h. colijnstraat'],
         ['virtuosoQuery', "'dr.' AND 'h.' AND 'colijnstraat'"],
+        ['fullTextQuery', 'dr. h. colijnstraat'],
         ['foldedQuery', 'dr h colijnstraat'],
       ]),
     );
@@ -29,6 +31,7 @@ describe('Search query', () => {
       new Map([
         ['query', 'a b c'],
         ['virtuosoQuery', "'a' AND 'b' AND 'c'"],
+        ['fullTextQuery', 'a b c'],
         ['foldedQuery', 'a b c'],
       ]),
     );
@@ -39,6 +42,7 @@ describe('Search query', () => {
       new Map([
         ['query', 'a and b c or d'],
         ['virtuosoQuery', "'a' and 'b' AND 'c' or 'd'"],
+        ['fullTextQuery', 'a and b c or d'],
         ['foldedQuery', 'a and b c or d'],
       ]),
     );
@@ -54,6 +58,7 @@ describe('Search query', () => {
           'virtuosoQuery',
           "'rex' AND 'stewart\\'s' AND '\\'big\\'' AND 'eight'",
         ],
+        ['fullTextQuery', "rex stewart's 'big' eight"],
         ['foldedQuery', 'rex stewart s big eight'],
       ]),
     );
@@ -66,6 +71,7 @@ describe('Search query', () => {
       new Map([
         ['query', 'sammy dowds & leslie'],
         ['virtuosoQuery', "'sammy' AND 'dowds' AND 'leslie'"],
+        ['fullTextQuery', 'sammy dowds & leslie'],
         ['foldedQuery', 'sammy dowds leslie'],
       ]),
     );
@@ -114,14 +120,70 @@ describe('Search query', () => {
 
   it('keeps raw queries unchanged, apart from the folded variant', () => {
     expect(
-      variantsWithoutWords("Rex Stewart's Big Eight", QueryMode.RAW),
+      variantsWithoutWords("Rex Stewart's Big Eight*", QueryMode.RAW),
     ).toEqual(
       new Map([
-        ['query', "Rex Stewart's Big Eight"],
-        ['virtuosoQuery', "Rex Stewart's Big Eight"],
+        ['query', "Rex Stewart's Big Eight*"],
+        ['virtuosoQuery', "Rex Stewart's Big Eight*"],
+        ['fullTextQuery', "Rex Stewart's Big Eight*"],
         ['foldedQuery', 'rex stewart s big eight'],
       ]),
     );
+  });
+
+  describe('prefix search with a trailing *', () => {
+    it.each([
+      [
+        'leaves a whole word as it is',
+        'Amsterdam',
+        'fullTextQuery',
+        'amsterdam',
+      ],
+      [
+        'strips the * for substring matching',
+        'Hellevoetsl*',
+        'query',
+        'hellevoetsl',
+      ],
+      ['strips the space before the *', 'amsterdam *', 'query', 'amsterdam'],
+      [
+        'keeps the * for full-text engines',
+        'Den Haa*',
+        'fullTextQuery',
+        'den haa*',
+      ],
+      ['leaves a * inside the search alone', 'a*b c', 'query', 'a*b c'],
+      ['keeps a search of only stars', ' ** ', 'query', '**'],
+      [
+        'adds the * for Virtuoso after 4 characters',
+        'Jim Bakk*',
+        'virtuosoQuery',
+        "'jim' AND 'bakk*'",
+      ],
+      [
+        'drops the * for Virtuoso after 3 characters',
+        'Jim Bak*',
+        'virtuosoQuery',
+        "'jim' AND 'bak'",
+      ],
+      [
+        'counts for Virtuoso only the characters after punctuation',
+        'nieuw-hel*',
+        'virtuosoQuery',
+        "'nieuw-hel'",
+      ],
+      [
+        'drops the * for Virtuoso after punctuation',
+        'nieuw-*',
+        'virtuosoQuery',
+        "'nieuw-'",
+      ],
+      ['leaves the folded query unchanged', 'Amste*', 'foldedQuery', 'amste'],
+    ])('%s: %j binds ?%s to %j', (_, search, variable, expected) => {
+      expect(queryVariants(search, QueryMode.OPTIMIZED).get(variable)).toBe(
+        expected,
+      );
+    });
   });
 });
 
