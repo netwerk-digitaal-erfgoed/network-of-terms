@@ -30,8 +30,13 @@ WHERE {
             AS ?score) WHERE {
             # Boost name matches (^3) above alternateName matches, using Lucene query-time boosting
             # (text:boost in the Fuseki config is silently ignored since Lucene 7.0).
-            BIND(CONCAT("name:(", ?query, ")^3 alternateName:(", ?query, ")") AS ?luceneQuery)
-            (?uri ?sc) text:query (?luceneQuery) .
+            # Lucene gives every wildcard hit the same score, so a prefix search keeps its last word
+            # next to the wildcard: `den haag*` becomes `den haag haag*`, and Den Haag still ranks
+            # above Den Den. A wildcard term also skips the analyzer, so it takes only the letters
+            # after the last punctuation: `nieuw-helv*` finds nothing, `helv*` finds Nieuw-Helvoet.
+            BIND(REPLACE(?fullTextQuery, "([\\p{L}\\p{N}]+)\\*$", "$1 $1*") AS ?prefixQuery)
+            BIND(CONCAT("name:(", ?prefixQuery, ")^3 alternateName:(", ?prefixQuery, ")") AS ?fieldQuery)
+            (?uri ?sc) text:query (?fieldQuery) .
             ?uri a gn:Feature ;
                 gn:featureClass ?featureClass .
             # Supranational features (continents and the planet) have no country code.

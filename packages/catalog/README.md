@@ -91,8 +91,9 @@ To add it:
 
 Search and lookup queries are SPARQL `CONSTRUCT` queries that the Network of Terms executes against the source’s endpoint. At runtime the placeholders are substituted with the request’s input:
 
-- `?query` – the search string, lowercased and trimmed (the default `OPTIMIZED` query mode).
-- `?virtuosoQuery` – the same string with each token quoted and joined by `AND`, ready for Virtuoso’s `bif:contains`.
+- `?query` – the search string, lowercased and trimmed (the default `OPTIMIZED` query mode), without a trailing `*`. Use it for `CONTAINS`, which matches any part of a label anyway.
+- `?virtuosoQuery` – the same string with each token quoted and joined by `AND`, ready for Virtuoso’s `bif:contains`. A trailing `*` stays on the last token (`'bakk*'`) only if 4 or more letters or digits precede it, because Virtuoso refuses a shorter wildcard.
+- `?fullTextQuery` – the search string, lowercased and trimmed, with a trailing `*` kept, for a full-text engine that reads `*` as a prefix operator, such as Wikidata’s `Search` and Jena’s `text:query`.
 - `?foldedQuery` – the search string as lowercase words without diacritical marks (‘Desiré O’Brien’ becomes ‘desire o brien’), split on anything but letters and digits, and joined by single spaces. That is how QLever’s `ql:has-word` index stores words; letters that do not decompose, such as ł, ø and ß, are kept. It is folded in the `RAW` query mode too, drops a `*` wildcard, and is empty for a search string without letters or digits.
 - `?foldedWord1` to `?foldedWord6` – the words of `?foldedQuery`, one per variable, for an index that takes one word at a time: `?label ql:has-word ?foldedWord1 ; ql:has-word ?foldedWord2 …`. Each is a constant to the endpoint, so each can use the index, where a word that the query splits off `?foldedQuery` cannot. A search with fewer words repeats its first word in the other variables; words beyond the sixth are left out.
 - `?uris` in lookup queries – replaced by `VALUES ?uri { … }` with the URIs being looked up.
@@ -329,8 +330,8 @@ what SKOS cannot state, in Schema.org’s organization properties. The organizat
 
 Plain `FILTER(CONTAINS(…))` scans every candidate literal on each request. **Prefer the endpoint’s native full-text index** so the federated query stays fast. Common patterns:
 
-- **Apache Jena Fuseki** – [`text:query`](https://jena.apache.org/documentation/query/text-query.html), e.g. `(?uri ?score) text:query (<field> ?query 100)`.
-- **GraphDB (Lucene plugin)** – `?uri luc:term ?query` for labels and IDs, `?uri luc:text ?query` to also include scope notes. See [full-text search](https://graphdb.ontotext.com/documentation/10.8/full-text-search.html).
+- **Apache Jena Fuseki** – [`text:query`](https://jena.apache.org/documentation/query/text-query.html), e.g. `(?uri ?score) text:query (<field> ?fullTextQuery 100)`.
+- **GraphDB (Lucene plugin)** – `?uri luc:term ?fullTextQuery` for labels and IDs, `?uri luc:text ?fullTextQuery` to also include scope notes. See [full-text search](https://graphdb.ontotext.com/documentation/10.8/full-text-search.html).
 - **GraphDB (Lucene connector)** – named indexes via `luc:query` / `luc:entities`; list configured connectors with `?cntUri luc:listConnectors ?cntStr`.
 - **GraphDB (Elasticsearch connector)** – same pattern under the `elastic:` namespace.
 - **OpenLink Virtuoso** – [`bif:contains`](https://docs.openlinksw.com/virtuoso/bifcontainsoptions/), e.g. `?label bif:contains ?virtuosoQuery`.

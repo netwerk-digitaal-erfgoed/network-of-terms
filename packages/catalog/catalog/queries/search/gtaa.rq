@@ -22,7 +22,7 @@ CONSTRUCT {
 WHERE {
     {
         SELECT ?uri (MAX(?sc) as ?score) {
-            (?uri ?sc) text:query (skos:prefLabel skos:altLabel skos:hiddenLabel ?query) .
+            (?uri ?sc) text:query (skos:prefLabel skos:altLabel skos:hiddenLabel ?fullTextQuery) .
             ?uri skos:inScheme ?datasetUri ;
                 bengthes:status ?status .
             FILTER(?status IN ('approved', 'candidate'))

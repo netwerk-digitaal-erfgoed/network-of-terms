@@ -23,7 +23,7 @@ WHERE {
                     wikibase:api "Search" ;
                     wikibase:limit "once" ;
                     mwapi:language "nl" ;
-                    mwapi:srsearch ?query .
+                    mwapi:srsearch ?fullTextQuery .
                 ?item wikibase:apiOutputItem mwapi:title .
                 ?ordinal wikibase:apiOrdinal true.
             }

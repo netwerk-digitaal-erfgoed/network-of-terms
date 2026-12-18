@@ -9,14 +9,19 @@ export function queryVariants(query: string, type: QueryMode) {
       return new Map([
         ['query', query],
         ['virtuosoQuery', query],
+        ['fullTextQuery', query],
         ...foldedVariants(query),
       ]);
-    case QueryMode.OPTIMIZED:
+    case QueryMode.OPTIMIZED: {
+      const fullTextQuery = stringQuery(query);
+      const words = withoutWildcard(fullTextQuery);
       return new Map([
-        ['query', stringQuery(query)],
-        ['virtuosoQuery', virtuosoQuery(stringQuery(query))],
+        ['query', words],
+        ['virtuosoQuery', virtuosoQuery(words, words !== fullTextQuery)],
+        ['fullTextQuery', fullTextQuery],
         ...foldedVariants(query),
       ]);
+    }
   }
 }
 
@@ -29,6 +34,13 @@ export const hasSearchableWords = (query: string) => foldedQuery(query) !== '';
 
 const stringQuery = (query: string) =>
   query.toLowerCase().replace(/\s+/g, ' ').trim();
+
+/**
+ * The search words without a trailing `*`, which asks for prefix matching. A search of only `*` is
+ * kept as it is: no words would match every label on a `CONTAINS` source.
+ */
+const withoutWildcard = (query: string) =>
+  query.replace(/\s*\*+$/, '') || query;
 
 /**
  * Lowercase words without diacritical marks, separated by single spaces, as a word index such as
@@ -66,8 +78,17 @@ const foldedVariants = (query: string): [string, string][] => {
   ];
 };
 
-const virtuosoQuery = (query: string) =>
-  join(quote(filterStopWords(split(escape(query)))));
+/**
+ * Virtuoso refuses a wildcard with fewer than 4 letters or digits before it (error FT370), so a
+ * shorter prefix finds only the whole word.
+ */
+const virtuosoQuery = (words: string, isPrefix: boolean) => {
+  const quoted = join(quote(filterStopWords(split(escape(words)))));
+  const prefix = /[\p{L}\p{N}]+$/u.exec(words)?.[0] ?? '';
+  return isPrefix && [...prefix].length >= 4
+    ? `${quoted.slice(0, -1)}*'`
+    : quoted;
+};
 
 const escape = (query: string) => query.replace(/'/g, "\\'");
 
