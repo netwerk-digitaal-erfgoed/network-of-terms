@@ -38,7 +38,7 @@
     "@netwerk-digitaal-erfgoed/network-of-terms-query": "*",
     "@rdfjs/types": "2.0.1",
     "globby": "16.2.4",
-    "ldkit": "2.10.2",
+    "ldkit": "3.0.0",
     "rdf-parse": "5.0.0",
     "rdf-stores": "2.10.3",
     "tslib": "2.9.1"
